@@ -1,0 +1,2505 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Simulasi Menanam 3D - Deluxe Glassmorphism Edition</title>
+    <!-- Font Inter & FontAwesome Icons -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Three.js -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+
+    <style>
+        /* === CSS VARIABLES & DESIGN TOKENS === */
+        :root {
+            --bg-gradient: radial-gradient(circle at top left, #1e1b4b 0%, #0f172a 55%, #240b36 100%);
+            --glass-bg: rgba(15, 23, 42, 0.58);
+            --glass-bg-hover: rgba(255, 255, 255, 0.12);
+            --glass-border: 1px solid rgba(255, 255, 255, 0.16);
+            --glass-shadow: 0 8px 28px 0 rgba(0, 0, 0, 0.45);
+            --glass-blur: blur(14px);
+
+            --accent-purple: #c084fc;
+            --accent-pink: #f472b6;
+            --accent-green: #4ade80;
+            --accent-amber: #fbbf24;
+            --accent-blue: #38bdf8;
+            --accent-red: #f87171;
+
+            --text-main: #f8fafc;
+            --text-muted: #94a3b8;
+
+            --radius-sm: 8px;
+            --radius-md: 14px;
+            --radius-lg: 20px;
+            --radius-full: 9999px;
+
+            --transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+            font-family: 'Inter', sans-serif;
+        }
+
+        html, body {
+            width: 100%;
+            height: 100%;
+            background: var(--bg-gradient);
+            color: var(--text-main);
+            overflow: hidden;
+            position: relative;
+        }
+
+        /* 3D Canvas Container */
+        #three-canvas-wrap {
+            position: fixed;
+            inset: 0;
+            z-index: 0;
+            cursor: grab;
+        }
+
+        #three-canvas-wrap:active {
+            cursor: grabbing;
+        }
+
+        .glass-panel {
+            background: var(--glass-bg);
+            backdrop-filter: var(--glass-blur);
+            -webkit-backdrop-filter: var(--glass-blur);
+            border: var(--glass-border);
+            box-shadow: var(--glass-shadow);
+            border-radius: var(--radius-md);
+        }
+
+        /* === MAIN MENU OVERLAY === */
+        .main-menu-overlay {
+            position: fixed;
+            inset: 0;
+            z-index: 300;
+            background: rgba(9, 12, 28, 0.58);
+            backdrop-filter: blur(8px);
+            -webkit-backdrop-filter: blur(8px);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.3s ease;
+        }
+
+        .main-menu-overlay.active {
+            opacity: 1;
+            pointer-events: auto;
+        }
+
+        .main-menu-card {
+            width: 100%;
+            max-width: 440px;
+            padding: 32px 28px;
+            text-align: center;
+            background: rgba(15, 23, 42, 0.84);
+            border: 1px solid rgba(192, 132, 252, 0.35);
+            border-radius: var(--radius-lg);
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.65);
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+        }
+
+        .menu-logo {
+            width: 68px;
+            height: 68px;
+            margin: 0 auto;
+            border-radius: 20px;
+            background: linear-gradient(135deg, rgba(74, 222, 128, 0.2), rgba(56, 189, 248, 0.2));
+            border: 1px solid rgba(74, 222, 128, 0.45);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 2rem;
+            color: var(--accent-green);
+            box-shadow: 0 0 24px rgba(74, 222, 128, 0.28);
+        }
+
+        .menu-title {
+            font-size: 1.75rem;
+            font-weight: 800;
+            background: linear-gradient(to right, #4ade80, #38bdf8, #c084fc);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .menu-subtitle {
+            font-size: 0.86rem;
+            color: var(--text-muted);
+            line-height: 1.5;
+            margin-top: -8px;
+        }
+
+        .menu-save-summary {
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: var(--radius-sm);
+            padding: 10px 14px;
+            font-size: 0.78rem;
+            color: var(--text-main);
+            display: flex;
+            justify-content: space-around;
+            gap: 8px;
+        }
+
+        .menu-buttons {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            margin-top: 4px;
+        }
+
+        .btn-menu {
+            width: 100%;
+            padding: 12px 18px;
+            border-radius: var(--radius-md);
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            background: rgba(255, 255, 255, 0.07);
+            color: var(--text-main);
+            font-size: 0.92rem;
+            font-weight: 700;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            transition: var(--transition);
+        }
+
+        .btn-menu:hover {
+            background: rgba(255, 255, 255, 0.14);
+            transform: translateY(-1px);
+        }
+
+        .btn-menu.primary {
+            background: linear-gradient(135deg, #22c55e, #10b981);
+            color: #052e16;
+            border-color: rgba(74, 222, 128, 0.6);
+            box-shadow: 0 6px 20px rgba(34, 197, 94, 0.32);
+        }
+
+        .btn-menu.primary:hover {
+            filter: brightness(1.08);
+        }
+
+        .btn-menu.danger {
+            border-color: rgba(248, 113, 113, 0.35);
+            color: #fca5a5;
+        }
+
+        /* === FULLSCREEN HUD LAYOUT === */
+        .hud-wrapper {
+            position: fixed;
+            inset: 0;
+            z-index: 10;
+            padding: 12px 16px;
+            display: grid;
+            grid-template-rows: auto auto 1fr auto;
+            grid-template-columns: 1fr 336px;
+            gap: 10px 14px;
+            pointer-events: none;
+            transition: opacity 0.25s ease;
+        }
+
+        .hud-wrapper.hidden-in-menu {
+            opacity: 0.15;
+            pointer-events: none;
+        }
+
+        .hud-interactive {
+            pointer-events: auto;
+        }
+
+        /* Top Header spans across */
+        header.header-bar {
+            grid-column: 1 / -1;
+            padding: 10px 18px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 10px;
+            border-radius: var(--radius-lg);
+        }
+
+        .brand {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .brand i {
+            font-size: 1.45rem;
+            color: var(--accent-green);
+            filter: drop-shadow(0 0 8px rgba(74, 222, 128, 0.65));
+        }
+
+        .brand h1 {
+            font-size: 1.12rem;
+            font-weight: 800;
+            background: linear-gradient(to right, #4ade80, #38bdf8, #c084fc);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .stats-group {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+
+        .stat-badge {
+            background: rgba(0, 0, 0, 0.35);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            padding: 5px 12px;
+            border-radius: var(--radius-full);
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-weight: 600;
+            font-size: 0.82rem;
+        }
+
+        .stat-badge.coins { color: var(--accent-amber); border-color: rgba(251, 191, 36, 0.35); }
+        .stat-badge.weather { color: var(--accent-blue); border-color: rgba(56, 189, 248, 0.35); }
+        .stat-badge.day { color: var(--accent-purple); border-color: rgba(192, 132, 252, 0.35); }
+        .stat-badge.rank { color: var(--accent-green); border-color: rgba(74, 222, 128, 0.35); }
+
+        .weather-timer-pill {
+            background: rgba(255, 255, 255, 0.1);
+            padding: 2px 7px;
+            border-radius: var(--radius-full);
+            font-size: 0.72rem;
+            font-variant-numeric: tabular-nums;
+            color: var(--text-main);
+        }
+
+        /* Goal Banner spans across */
+        .goal-banner {
+            grid-column: 1 / -1;
+            padding: 9px 16px;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            border: 1px solid rgba(74, 222, 128, 0.35);
+        }
+
+        .goal-top {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+
+        .goal-title {
+            font-size: 0.82rem;
+            font-weight: 700;
+            color: var(--accent-green);
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .goal-status {
+            font-size: 0.76rem;
+            font-weight: 600;
+        }
+
+        .goal-progress-bg {
+            width: 100%;
+            height: 6px;
+            background: rgba(0, 0, 0, 0.45);
+            border-radius: var(--radius-full);
+            overflow: hidden;
+        }
+
+        .goal-progress-fill {
+            height: 100%;
+            width: 0%;
+            background: linear-gradient(90deg, var(--accent-green), var(--accent-amber));
+            transition: width 0.35s ease;
+        }
+
+        /* Camera Bar Top-Left below Goal */
+        .camera-bar {
+            grid-column: 1 / 2;
+            grid-row: 3 / 4;
+            align-self: start;
+            justify-self: start;
+            padding: 8px 14px;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            flex-wrap: wrap;
+            font-size: 0.75rem;
+            color: var(--text-muted);
+            max-width: 100%;
+        }
+
+        .camera-controls-inline {
+            display: flex;
+            gap: 6px;
+        }
+
+        .btn-mini {
+            background: rgba(255, 255, 255, 0.08);
+            border: 1px solid rgba(255, 255, 255, 0.16);
+            color: var(--text-main);
+            padding: 5px 10px;
+            border-radius: var(--radius-sm);
+            font-size: 0.72rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: var(--transition);
+        }
+
+        .btn-mini:hover {
+            background: rgba(192, 132, 252, 0.25);
+            border-color: var(--accent-purple);
+        }
+
+        /* Plot Inspector Bottom-Left */
+        .plot-inspector-card {
+            grid-column: 1 / 2;
+            grid-row: 4 / 5;
+            align-self: end;
+            justify-self: start;
+            width: 100%;
+            max-width: 580px;
+            padding: 11px 16px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 12px;
+            flex-wrap: wrap;
+        }
+
+        .inspector-left {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            flex: 1;
+            min-width: 220px;
+        }
+
+        .pest-wheel-box {
+            position: relative;
+            width: 44px;
+            height: 44px;
+            flex-shrink: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .pest-wheel-box svg {
+            transform: rotate(-90deg);
+            width: 44px;
+            height: 44px;
+        }
+
+        .pest-wheel-bg {
+            fill: none;
+            stroke: rgba(255, 255, 255, 0.14);
+            stroke-width: 4;
+        }
+
+        .pest-wheel-fg {
+            fill: none;
+            stroke: var(--accent-red);
+            stroke-width: 4;
+            stroke-linecap: round;
+            transition: stroke-dashoffset 0.3s linear, stroke 0.3s ease;
+        }
+
+        .pest-wheel-text {
+            position: absolute;
+            font-size: 0.68rem;
+            font-weight: 800;
+            color: var(--text-main);
+        }
+
+        .inspector-info h3 {
+            font-size: 0.88rem;
+            font-weight: 700;
+            margin-bottom: 2px;
+        }
+
+        .inspector-info p {
+            font-size: 0.74rem;
+            color: var(--text-muted);
+        }
+
+        .inspector-actions {
+            display: flex;
+            gap: 6px;
+            flex-wrap: wrap;
+        }
+
+        /* Right Sidebar */
+        .sidebar-column {
+            grid-column: 2 / 3;
+            grid-row: 3 / 5;
+            align-self: stretch;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            overflow-y: auto;
+            padding-right: 2px;
+        }
+
+        .sidebar-column::-webkit-scrollbar { width: 4px; }
+        .sidebar-column::-webkit-scrollbar-thumb {
+            background: rgba(255, 255, 255, 0.2);
+            border-radius: 8px;
+        }
+
+        .sidebar-box {
+            padding: 12px 14px;
+        }
+
+        .section-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 7px;
+        }
+
+        .section-header h2 {
+            font-size: 0.9rem;
+            font-weight: 700;
+            display: flex;
+            align-items: center;
+            gap: 7px;
+        }
+
+        .tool-buttons {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 6px;
+        }
+
+        .btn-tool {
+            background: rgba(255, 255, 255, 0.05);
+            border: var(--glass-border);
+            color: var(--text-main);
+            padding: 8px 4px;
+            border-radius: var(--radius-sm);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 4px;
+            font-size: 0.68rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: var(--transition);
+        }
+
+        .btn-tool i { font-size: 1rem; }
+        .btn-tool:hover { background: var(--glass-bg-hover); }
+
+        .btn-tool.active {
+            background: rgba(56, 189, 248, 0.22);
+            border-color: var(--accent-blue);
+            color: var(--accent-blue);
+            box-shadow: 0 0 10px rgba(56, 189, 248, 0.28);
+        }
+
+        /* Quests */
+        .quest-list {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+
+        .quest-item {
+            background: rgba(0, 0, 0, 0.32);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            border-radius: var(--radius-sm);
+            padding: 7px 10px;
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+
+        .quest-header {
+            display: flex;
+            justify-content: space-between;
+            font-size: 0.72rem;
+            font-weight: 600;
+            gap: 6px;
+        }
+
+        .quest-reward { color: var(--accent-amber); font-weight: 700; white-space: nowrap; }
+
+        .quest-bar {
+            width: 100%;
+            height: 4px;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: var(--radius-full);
+            overflow: hidden;
+        }
+
+        .quest-bar-fill {
+            height: 100%;
+            background: var(--accent-blue);
+        }
+
+        .btn-claim {
+            background: linear-gradient(90deg, var(--accent-green), #22c55e);
+            color: #0f172a;
+            border: none;
+            padding: 4px 8px;
+            border-radius: 5px;
+            font-size: 0.7rem;
+            font-weight: 700;
+            cursor: pointer;
+        }
+
+        /* Seed Shop */
+        .crop-selection-list {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            max-height: 230px;
+            overflow-y: auto;
+            padding-right: 3px;
+        }
+
+        .crop-selection-list::-webkit-scrollbar { width: 4px; }
+        .crop-selection-list::-webkit-scrollbar-thumb {
+            background: rgba(192, 132, 252, 0.45);
+            border-radius: 8px;
+        }
+
+        .seed-item {
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            border-radius: var(--radius-sm);
+            padding: 7px 10px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            cursor: pointer;
+            transition: var(--transition);
+        }
+
+        .seed-item:hover { background: rgba(255, 255, 255, 0.1); }
+        .seed-item.selected {
+            background: rgba(192, 132, 252, 0.18);
+            border-color: var(--accent-purple);
+        }
+
+        .seed-details { display: flex; align-items: center; gap: 8px; }
+        .seed-icon { font-size: 1.3rem; }
+        .seed-meta h4 { font-size: 0.77rem; font-weight: 600; display: flex; align-items: center; gap: 5px; }
+        .seed-meta p { font-size: 0.65rem; color: var(--text-muted); }
+        .seed-price { font-size: 0.75rem; font-weight: 700; color: var(--accent-amber); }
+
+        .tier-badge {
+            font-size: 0.55rem;
+            padding: 1px 5px;
+            border-radius: 4px;
+            font-weight: 700;
+            text-transform: uppercase;
+        }
+        .tier-basic { background: rgba(74, 222, 128, 0.16); color: var(--accent-green); }
+        .tier-mid { background: rgba(56, 189, 248, 0.16); color: var(--accent-blue); }
+        .tier-rare { background: rgba(192, 132, 252, 0.22); color: var(--accent-purple); }
+
+        /* FAB positioned cleanly to the left of sidebar bottom */
+        .fab-container {
+            position: fixed;
+            bottom: 14px;
+            right: 362px;
+            display: flex;
+            flex-direction: row;
+            gap: 8px;
+            z-index: 100;
+        }
+
+        .fab-btn {
+            width: 38px;
+            height: 38px;
+            border-radius: 50%;
+            background: rgba(15, 23, 42, 0.85);
+            backdrop-filter: blur(12px);
+            border: var(--glass-border);
+            color: var(--text-main);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.92rem;
+            cursor: pointer;
+            transition: var(--transition);
+        }
+
+        .fab-btn:hover {
+            transform: scale(1.08);
+            border-color: var(--accent-purple);
+        }
+
+        /* Responsive fallback for smaller screens */
+        @media (max-width: 960px) {
+            html, body {
+                overflow-y: auto;
+                height: auto;
+            }
+            .hud-wrapper {
+                position: relative;
+                inset: auto;
+                display: flex;
+                flex-direction: column;
+                padding: 12px 12px 76px 12px;
+            }
+            .tool-buttons {
+                grid-template-columns: repeat(2, 1fr);
+            }
+            .plot-inspector-card {
+                max-width: 100%;
+            }
+            .fab-container {
+                bottom: 14px;
+                right: 14px;
+                flex-direction: column;
+            }
+        }
+
+        /* Floating Text */
+        .particle {
+            position: fixed;
+            pointer-events: none;
+            font-weight: 800;
+            font-size: 0.96rem;
+            z-index: 1000;
+            text-shadow: 0 2px 8px rgba(0, 0, 0, 0.75);
+            animation: floatUpFade 1.1s ease-out forwards;
+        }
+
+        @keyframes floatUpFade {
+            0% { opacity: 1; transform: translate(-50%, 0) scale(0.85); }
+            50% { transform: translate(-50%, -26px) scale(1.15); }
+            100% { opacity: 0; transform: translate(-50%, -52px) scale(1); }
+        }
+
+        /* Modals */
+        .modal-overlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(0, 0, 0, 0.72);
+            backdrop-filter: blur(8px);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 400;
+            opacity: 0;
+            pointer-events: none;
+            transition: var(--transition);
+            padding: 15px;
+        }
+
+        .modal-overlay.active {
+            opacity: 1;
+            pointer-events: auto;
+        }
+
+        .modal-card {
+            width: 100%;
+            max-width: 470px;
+            padding: 24px;
+            text-align: center;
+            background: rgba(15, 23, 42, 0.94);
+        }
+
+        .modal-card h3 { font-size: 1.2rem; margin-bottom: 10px; }
+        .modal-card p { font-size: 0.84rem; color: var(--text-muted); margin-bottom: 14px; line-height: 1.5; }
+
+        .rules-list {
+            text-align: left;
+            background: rgba(255, 255, 255, 0.05);
+            padding: 12px 16px;
+            border-radius: var(--radius-sm);
+            margin-bottom: 16px;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            font-size: 0.8rem;
+        }
+
+        .rules-list li { list-style: none; display: flex; gap: 8px; }
+
+        .modal-actions { display: flex; gap: 10px; justify-content: center; }
+
+        .btn-modal {
+            padding: 9px 18px;
+            border-radius: var(--radius-sm);
+            border: none;
+            font-weight: 600;
+            cursor: pointer;
+        }
+
+        .btn-confirm { background: var(--accent-purple); color: #fff; }
+        .btn-cancel { background: rgba(255, 255, 255, 0.12); color: var(--text-main); }
+
+        /* Toast */
+        .toast-container {
+            position: fixed;
+            top: 108px;
+            left: 16px;
+            z-index: 350;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            pointer-events: none;
+        }
+
+        .toast {
+            background: rgba(15, 23, 42, 0.92);
+            backdrop-filter: blur(12px);
+            border: var(--glass-border);
+            padding: 9px 14px;
+            border-radius: var(--radius-sm);
+            font-size: 0.8rem;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            animation: slideIn 0.25s ease, fadeOut 0.3s ease 2.7s forwards;
+        }
+
+        @keyframes slideIn { from { transform: translateX(-40px); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+        @keyframes fadeOut { to { opacity: 0; transform: translateY(-8px); } }
+    </style>
+</head>
+<body>
+
+    <!-- 3D Scene Canvas -->
+    <div id="three-canvas-wrap"></div>
+
+    <!-- Main Menu Overlay -->
+    <div class="main-menu-overlay active" id="main-menu-overlay">
+        <div class="glass-panel main-menu-card">
+            <div class="menu-logo">
+                <i class="fa-solid fa-seedling"></i>
+            </div>
+            <h2 class="menu-title">SproutCraft 3D</h2>
+            <p class="menu-subtitle">Kelola kebun 3D interaktif, siram tanaman agar tumbuh, dan basmi hama sebelum roda waktu habis!</p>
+
+            <div class="menu-save-summary" id="menu-save-summary">
+                <span><i class="fa-solid fa-coins" style="color:var(--accent-amber);"></i> <b id="menu-coins">100</b> Koin</span>
+                <span><i class="fa-solid fa-calendar-day" style="color:var(--accent-purple);"></i> Hari <b id="menu-day">1</b></span>
+                <span><i class="fa-solid fa-border-all" style="color:var(--accent-green);"></i> <b id="menu-plots">4/8</b> Lahan</span>
+            </div>
+
+            <div class="menu-buttons">
+                <button class="btn-menu primary" id="btn-play-game" onclick="startGameFromMenu()">
+                    <i class="fa-solid fa-play"></i>
+                    <span id="btn-play-label">Mulai Bermain</span>
+                </button>
+                <button class="btn-menu" onclick="openRulesModal()">
+                    <i class="fa-solid fa-book-open" style="color: var(--accent-blue);"></i>
+                    <span>Panduan &amp; Aturan</span>
+                </button>
+                <button class="btn-menu" onclick="toggleSound()">
+                    <i id="menu-sound-icon" class="fa-solid fa-volume-high" style="color: var(--accent-purple);"></i>
+                    <span id="menu-sound-label">Efek Suara: Aktif</span>
+                </button>
+                <button class="btn-menu danger" onclick="openResetModal()">
+                    <i class="fa-solid fa-rotate-left"></i>
+                    <span>Mulai Ulang (Reset)</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast Notifications -->
+    <div class="toast-container" id="toast-container"></div>
+
+    <!-- HUD Overlay -->
+    <div class="hud-wrapper hidden-in-menu" id="hud-wrapper">
+        <header class="glass-panel header-bar hud-interactive">
+            <div class="brand">
+                <i class="fa-solid fa-cube"></i>
+                <h1>SproutCraft 3D</h1>
+            </div>
+
+            <div class="stats-group">
+                <div class="stat-badge rank">
+                    <i class="fa-solid fa-medal"></i>
+                    <span id="rank-display">Petani Pemula</span>
+                </div>
+                <div class="stat-badge coins">
+                    <i class="fa-solid fa-coins"></i>
+                    <span id="coin-display">100</span>
+                </div>
+                <div class="stat-badge weather">
+                    <i id="weather-icon" class="fa-solid fa-sun"></i>
+                    <span id="weather-display">Siang • Cerah</span>
+                    <span class="weather-timer-pill" id="weather-timer">00:45</span>
+                </div>
+                <div class="stat-badge day">
+                    <i class="fa-solid fa-calendar-day"></i>
+                    <span id="day-display">Hari 1</span>
+                </div>
+                <button class="btn-mini" onclick="openMainMenu()" title="Kembali ke Main Menu">
+                    <i class="fa-solid fa-bars"></i> Menu
+                </button>
+            </div>
+        </header>
+
+        <section class="glass-panel goal-banner hud-interactive">
+            <div class="goal-top">
+                <div class="goal-title">
+                    <i class="fa-solid fa-trophy" style="color: var(--accent-amber);"></i>
+                    <span>Tujuan Utama: Kumpulkan 1.500 Koin &amp; Buka Semua 8 Lahan 3D untuk menjadi Master Petani!</span>
+                </div>
+                <div class="goal-status" id="goal-status-text">Progres: 0%</div>
+            </div>
+            <div class="goal-progress-bg">
+                <div class="goal-progress-fill" id="goal-progress-bar"></div>
+            </div>
+        </section>
+
+        <div class="glass-panel camera-bar hud-interactive">
+            <span><i class="fa-solid fa-mouse"></i> Klik petak 3D • Drag putar • Scroll zoom</span>
+            <div class="camera-controls-inline">
+                <button class="btn-mini" onclick="rotateCamera(-0.35)"><i class="fa-solid fa-rotate-left"></i> Kiri</button>
+                <button class="btn-mini" onclick="rotateCamera(0.35)">Kanan <i class="fa-solid fa-rotate-right"></i></button>
+                <button class="btn-mini" onclick="resetCamera()"><i class="fa-solid fa-crosshairs"></i> Reset</button>
+            </div>
+        </div>
+
+        <div class="glass-panel plot-inspector-card hud-interactive" id="plot-inspector">
+            <div class="inspector-left">
+                <div class="pest-wheel-box" id="inspector-pest-wheel" style="display: none;">
+                    <svg viewBox="0 0 44 44">
+                        <circle class="pest-wheel-bg" cx="22" cy="22" r="18"></circle>
+                        <circle class="pest-wheel-fg" id="inspector-pest-arc" cx="22" cy="22" r="18" stroke-dasharray="113.1" stroke-dashoffset="0"></circle>
+                    </svg>
+                    <span class="pest-wheel-text" id="inspector-pest-sec">20s</span>
+                </div>
+                <div class="inspector-info">
+                    <h3 id="inspector-title">Lahan #1 (Kosong)</h3>
+                    <p id="inspector-desc">Pilih benih atau alat perawatan lalu klik petak di dunia 3D.</p>
+                </div>
+            </div>
+            <div class="inspector-actions" id="inspector-actions"></div>
+        </div>
+
+        <aside class="sidebar-column">
+            <div class="glass-panel sidebar-box hud-interactive">
+                <div class="section-header">
+                    <h2><i class="fa-solid fa-toolbox" style="color: var(--accent-blue);"></i> Alat Perawatan</h2>
+                </div>
+                <div class="tool-buttons">
+                    <button class="btn-tool active" id="tool-plant" onclick="selectTool('plant')">
+                        <i class="fa-solid fa-seedling" style="color: var(--accent-green);"></i>
+                        <span>Tanam</span>
+                    </button>
+                    <button class="btn-tool" id="tool-water" onclick="selectTool('water')">
+                        <i class="fa-solid fa-droplet" style="color: var(--accent-blue);"></i>
+                        <span>Siram</span>
+                    </button>
+                    <button class="btn-tool" id="tool-bug" onclick="selectTool('bug')">
+                        <i class="fa-solid fa-spray-can" style="color: var(--accent-pink);"></i>
+                        <span>Basmi</span>
+                    </button>
+                    <button class="btn-tool" id="tool-harvest" onclick="selectTool('harvest')">
+                        <i class="fa-solid fa-hand" style="color: var(--accent-amber);"></i>
+                        <span>Panen</span>
+                    </button>
+                </div>
+            </div>
+
+            <div class="glass-panel sidebar-box hud-interactive">
+                <div class="section-header">
+                    <h2><i class="fa-solid fa-list-check" style="color: var(--accent-green);"></i> Target &amp; Tantangan</h2>
+                </div>
+                <div class="quest-list" id="quest-list"></div>
+            </div>
+
+            <div class="glass-panel sidebar-box hud-interactive">
+                <div class="section-header">
+                    <h2><i class="fa-solid fa-store" style="color: var(--accent-amber);"></i> Toko Benih</h2>
+                    <span style="font-size: 0.68rem; color: var(--text-muted);">8 Varian</span>
+                </div>
+                <div class="crop-selection-list" id="seed-shop-list"></div>
+            </div>
+        </aside>
+    </div>
+
+    <!-- FAB -->
+    <div class="fab-container hud-interactive">
+        <button class="fab-btn" title="Mode Layar Penuh" onclick="toggleFullscreen()">
+            <i id="fullscreen-icon" class="fa-solid fa-expand" style="color: var(--accent-blue);"></i>
+        </button>
+        <button class="fab-btn" title="Tujuan & Aturan" onclick="openRulesModal()">
+            <i class="fa-solid fa-circle-question" style="color: var(--accent-green);"></i>
+        </button>
+        <button class="fab-btn" title="Efek Suara" onclick="toggleSound()">
+            <i id="sound-icon" class="fa-solid fa-volume-high"></i>
+        </button>
+        <button class="fab-btn" title="Reset Game" onclick="openResetModal()">
+            <i class="fa-solid fa-rotate-left"></i>
+        </button>
+    </div>
+
+    <!-- Rules Modal -->
+    <div class="modal-overlay" id="rules-modal">
+        <div class="glass-panel modal-card">
+            <h3><i class="fa-solid fa-cube" style="color: var(--accent-green);"></i> Panduan SproutCraft 3D</h3>
+            <p>Kelola kebun 3D interaktifmu dengan 8 model tanaman majemuk &amp; siklus siang-malam.</p>
+            <ul class="rules-list">
+                <li><i class="fa-solid fa-trophy" style="color: var(--accent-amber);"></i> <span><strong>Tujuan Utama:</strong> Kumpulkan <b>1.500 Koin</b> dan buka seluruh <b>8 petak 3D</b>.</span></li>
+                <li><i class="fa-solid fa-clock" style="color: var(--accent-purple);"></i> <span><strong>Siklus Siang &amp; Malam:</strong> Timer di atas menghitung mundur pergantian Siang (Cerah/Hujan) dan Malam.</span></li>
+                <li><i class="fa-solid fa-droplet" style="color: var(--accent-blue);"></i> <span><strong>Wajib Siram:</strong> Tanaman <b>tidak bisa tumbuh</b> jika belum disiram! Saat hujan, tanaman otomatis tersiram.</span></li>
+                <li><i class="fa-solid fa-bug" style="color: var(--accent-red);"></i> <span><strong>Roda Waktu Hama:</strong> Basmi hama sebelum lingkaran waktu <b>20 detik</b> habis, atau tanaman akan <b>layu dan tidak bisa dipanen</b>!</span></li>
+            </ul>
+            <div class="modal-actions">
+                <button class="btn-modal btn-confirm" onclick="closeRulesModal()">Mengerti</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Victory Modal -->
+    <div class="modal-overlay" id="victory-modal">
+        <div class="glass-panel modal-card" style="border: 2px solid var(--accent-amber);">
+            <div style="font-size: 3.2rem; margin-bottom: 8px;">🏆</div>
+            <h3 style="color: var(--accent-amber);">Selamat, Master Petani 3D!</h3>
+            <p>Kamu telah mengumpulkan <b>1.500 Koin</b> dan membuka seluruh <b>8 Lahan 3D</b>!</p>
+            <div class="modal-actions">
+                <button class="btn-modal btn-cancel" onclick="closeVictoryModal()">Lanjut Bermain</button>
+                <button class="btn-modal btn-confirm" onclick="confirmResetGame()">Main Ulang</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Reset Modal -->
+    <div class="modal-overlay" id="reset-modal">
+        <div class="glass-panel modal-card">
+            <h3><i class="fa-solid fa-triangle-exclamation" style="color: var(--accent-amber);"></i> Reset Permainan 3D?</h3>
+            <p>Seluruh kemajuan kebun 3D, misi, dan koin akan direset ke awal.</p>
+            <div class="modal-actions">
+                <button class="btn-modal btn-cancel" onclick="closeResetModal()">Batal</button>
+                <button class="btn-modal btn-confirm" onclick="confirmResetGame()">Ya, Reset</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        /* === GAME CONFIG === */
+        const CROP_TYPES = {
+            selada:   { name: "Selada Hijau",   cost: 5,   reward: 13,  duration: 7,  icon: "🥬", color: 0x4ade80, tier: "Cepat",  tierClass: "tier-basic" },
+            wortel:   { name: "Wortel",         cost: 10,  reward: 25,  duration: 12, icon: "🥕", color: 0xfb923c, tier: "Dasar",  tierClass: "tier-basic" },
+            jagung:   { name: "Jagung Manis",   cost: 18,  reward: 45,  duration: 18, icon: "🌽", color: 0xfacc15, tier: "Dasar",  tierClass: "tier-basic" },
+            stroberi: { name: "Stroberi",       cost: 25,  reward: 65,  duration: 25, icon: "🍓", color: 0xf43f5e, tier: "Sedang", tierClass: "tier-mid"   },
+            tomat:    { name: "Tomat Ceri",     cost: 35,  reward: 92,  duration: 32, icon: "🍅", color: 0xef4444, tier: "Sedang", tierClass: "tier-mid"   },
+            bunga:    { name: "Bunga Matahari", cost: 50,  reward: 135, duration: 45, icon: "🌻", color: 0xfbbf24, tier: "Unggul", tierClass: "tier-mid"   },
+            semangka: { name: "Semangka Segar", cost: 75,  reward: 205, duration: 60, icon: "🍉", color: 0x22c55e, tier: "Langka", tierClass: "tier-rare"  },
+            labu:     { name: "Labu Raksasa",   cost: 100, reward: 280, duration: 80, icon: "🎃", color: 0xea580c, tier: "Langka", tierClass: "tier-rare"  }
+        };
+
+        const WEATHER_PHASE_DURATION = 45;
+        const WEATHER_TYPES = [
+            { id: "sunny", name: "Siang • Cerah", icon: "fa-sun", color: "#fbbf24", growthMultiplier: 1.0, lightColor: 0xfff3c4, bgFog: 0x161b33 },
+            { id: "rainy", name: "Siang • Hujan", icon: "fa-cloud-showers-heavy", color: "#38bdf8", growthMultiplier: 1.3, lightColor: 0x7dd3fc, bgFog: 0x0f172a },
+            { id: "night", name: "Malam",         icon: "fa-moon", color: "#c084fc", growthMultiplier: 0.9, lightColor: 0xa855f7, bgFog: 0x090617 }
+        ];
+
+        const GOAL_TARGET_COINS = 1500;
+        const INITIAL_PLOTS = 8;
+        const PLOT_UNLOCK_BASE_COST = 150;
+        const PEST_WITHER_LIMIT_MS = 20000;
+
+        const QUEST_TEMPLATES = [
+            { id: "harvest_3", title: "Panen 3 tanaman apa saja", type: "harvest", target: 3, reward: 60 },
+            { id: "water_4", title: "Siram 4 tanaman secara aktif", type: "water", target: 4, reward: 50 },
+            { id: "bug_2", title: "Basmi 2 serangan hama", type: "bug", target: 2, reward: 80 },
+            { id: "harvest_semangka", title: "Panen 2 Semangka Segar", type: "harvest_semangka", target: 2, reward: 160 },
+            { id: "unlock_1", title: "Buka 1 petak lahan baru", type: "unlock", target: 1, reward: 120 },
+            { id: "harvest_labu", title: "Panen 2 Labu Raksasa", type: "harvest_labu", target: 2, reward: 250 }
+        ];
+
+        let gameState = {
+            coins: 100,
+            selectedSeed: "selada",
+            selectedTool: "plant",
+            selectedPlotId: 0,
+            soundEnabled: true,
+            day: 1,
+            weatherIndex: 0,
+            weatherTimeLeft: WEATHER_PHASE_DURATION,
+            victoryShown: false,
+            plots: [],
+            quests: []
+        };
+
+        let isGamePaused = true;
+        let tickIntervalId = null;
+
+        /* === THREE.JS 3D ENGINE & COMPOSITE MODELS === */
+        let scene, camera, renderer, dirLight, ambLight, rainSystem, starField, cloudGroup;
+        const plotVisuals = [];
+        const raycaster = new THREE.Raycaster();
+        const pointer = new THREE.Vector2();
+
+        let camAngle = 0.55;
+        let camRadius = 15.6;
+        let camHeight = 11.4;
+        let isDragging = false;
+        let dragMoved = false;
+        let prevPointer = { x: 0, y: 0 };
+
+        function tagPlotId(obj, plotId) {
+            obj.traverse(child => {
+                if (child.isMesh) {
+                    child.userData.plotId = plotId;
+                    child.castShadow = true;
+                    child.receiveShadow = true;
+                    if (child.material && !child.userData.origColor) {
+                        child.userData.origColor = child.material.color.getHex();
+                    }
+                }
+            });
+        }
+
+        function createSproutModel(plotId) {
+            const g = new THREE.Group();
+            const stemMat = new THREE.MeshStandardMaterial({ color: 0x22c55e, roughness: 0.5 });
+            const leafMat = new THREE.MeshStandardMaterial({ color: 0x86efac, roughness: 0.4 });
+
+            const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.08, 0.45, 8), stemMat);
+            stem.position.y = 0.22;
+            g.add(stem);
+
+            const leaf1 = new THREE.Mesh(new THREE.SphereGeometry(0.18, 8, 6), leafMat);
+            leaf1.scale.set(1.5, 0.35, 0.8);
+            leaf1.position.set(0.16, 0.42, 0);
+            leaf1.rotation.z = -0.35;
+            g.add(leaf1);
+
+            const leaf2 = leaf1.clone();
+            leaf2.material = leafMat.clone();
+            leaf2.position.set(-0.16, 0.42, 0);
+            leaf2.rotation.z = 0.35;
+            g.add(leaf2);
+
+            tagPlotId(g, plotId);
+            return g;
+        }
+
+        function createCompositeCropModel(cropKey, plotId) {
+            const g = new THREE.Group();
+            const greenDark = new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.6 });
+            const greenLeaf = new THREE.MeshStandardMaterial({ color: 0x22c55e, roughness: 0.5 });
+            const greenLight = new THREE.MeshStandardMaterial({ color: 0x86efac, roughness: 0.45 });
+
+            if (cropKey === "selada") {
+                // Pangkal batang selada
+                const base = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.16, 0.14, 10), new THREE.MeshStandardMaterial({ color: 0xbbf7d0, roughness: 0.5 }));
+                base.position.y = 0.07;
+                g.add(base);
+
+                // Ring daun luar lebar (7 helai daun terbuka)
+                const outerMat = new THREE.MeshStandardMaterial({ color: 0x16a34a, roughness: 0.48 });
+                for (let i = 0; i < 7; i++) {
+                    const angle = (i / 7) * Math.PI * 2;
+                    const leafGroup = new THREE.Group();
+                    leafGroup.position.y = 0.14;
+                    leafGroup.rotation.y = angle;
+
+                    const leaf = new THREE.Mesh(new THREE.SphereGeometry(0.32, 12, 10), outerMat.clone());
+                    leaf.scale.set(1.05, 0.16, 1.35);
+                    leaf.position.set(0, 0.08, 0.34);
+                    leaf.rotation.x = -0.45;
+                    leafGroup.add(leaf);
+                    g.add(leafGroup);
+                }
+
+                // Ring daun tengah (6 helai daun bergelombang lebih tegak)
+                const midMat = new THREE.MeshStandardMaterial({ color: 0x4ade80, roughness: 0.42 });
+                for (let i = 0; i < 6; i++) {
+                    const angle = (i / 6) * Math.PI * 2 + 0.25;
+                    const leafGroup = new THREE.Group();
+                    leafGroup.position.y = 0.18;
+                    leafGroup.rotation.y = angle;
+
+                    const leaf = new THREE.Mesh(new THREE.SphereGeometry(0.25, 12, 10), midMat.clone());
+                    leaf.scale.set(0.95, 0.18, 1.25);
+                    leaf.position.set(0, 0.14, 0.22);
+                    leaf.rotation.x = -0.82;
+                    leafGroup.add(leaf);
+                    g.add(leafGroup);
+                }
+
+                // Ring daun dalam & jantung selada yang renyah
+                const innerMat = new THREE.MeshStandardMaterial({ color: 0x86efac, roughness: 0.38 });
+                for (let i = 0; i < 4; i++) {
+                    const angle = (i / 4) * Math.PI * 2 + 0.5;
+                    const leafGroup = new THREE.Group();
+                    leafGroup.position.y = 0.22;
+                    leafGroup.rotation.y = angle;
+
+                    const leaf = new THREE.Mesh(new THREE.SphereGeometry(0.18, 10, 8), innerMat.clone());
+                    leaf.scale.set(0.85, 0.22, 1.15);
+                    leaf.position.set(0, 0.16, 0.1);
+                    leaf.rotation.x = -1.15;
+                    leafGroup.add(leaf);
+                    g.add(leafGroup);
+                }
+
+                const heart = new THREE.Mesh(new THREE.SphereGeometry(0.15, 10, 8), new THREE.MeshStandardMaterial({ color: 0xdcfce7, roughness: 0.35 }));
+                heart.scale.set(1, 1.15, 1);
+                heart.position.y = 0.3;
+                g.add(heart);
+            } else if (cropKey === "wortel") {
+                const orangeMat = new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.4 });
+                const body = new THREE.Mesh(new THREE.ConeGeometry(0.26, 0.75, 12), orangeMat);
+                body.rotation.x = Math.PI;
+                body.position.y = 0.25;
+                g.add(body);
+
+                for (let i = 0; i < 4; i++) {
+                    const angle = (i / 4) * Math.PI * 2;
+                    const frond = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.48, 0.14), greenLeaf.clone());
+                    frond.position.set(Math.cos(angle) * 0.08, 0.78, Math.sin(angle) * 0.08);
+                    frond.rotation.z = Math.cos(angle) * -0.28;
+                    frond.rotation.x = Math.sin(angle) * 0.28;
+                    g.add(frond);
+                }
+            } else if (cropKey === "jagung") {
+                const stalk = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.11, 1.45, 10), greenDark.clone());
+                stalk.position.y = 0.72;
+                g.add(stalk);
+
+                const cobMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.35 });
+                const cob = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.14, 0.45, 10), cobMat);
+                cob.position.set(0.14, 0.82, 0);
+                cob.rotation.z = -0.35;
+                g.add(cob);
+
+                for (let i = 0; i < 4; i++) {
+                    const angle = (i / 4) * Math.PI * 2;
+                    const leaf = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.05, 0.16), greenLeaf.clone());
+                    leaf.position.set(Math.cos(angle) * 0.28, 0.55 + i * 0.2, Math.sin(angle) * 0.28);
+                    leaf.rotation.y = -angle;
+                    leaf.rotation.z = -0.35;
+                    g.add(leaf);
+                }
+            } else if (cropKey === "stroberi") {
+                const bush = new THREE.Mesh(new THREE.DodecahedronGeometry(0.45, 1), greenDark.clone());
+                bush.scale.set(1.2, 0.65, 1.2);
+                bush.position.y = 0.28;
+                g.add(bush);
+
+                const berryMat = new THREE.MeshStandardMaterial({ color: 0xf43f5e, roughness: 0.3 });
+                for (let i = 0; i < 4; i++) {
+                    const angle = (i / 4) * Math.PI * 2 + 0.4;
+                    const berry = new THREE.Mesh(new THREE.ConeGeometry(0.13, 0.24, 8), berryMat.clone());
+                    berry.rotation.x = Math.PI;
+                    berry.position.set(Math.cos(angle) * 0.42, 0.24, Math.sin(angle) * 0.42);
+                    g.add(berry);
+                }
+            } else if (cropKey === "tomat") {
+                const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 1.15, 8), greenDark.clone());
+                stem.position.y = 0.57;
+                g.add(stem);
+
+                const crown = new THREE.Mesh(new THREE.DodecahedronGeometry(0.42, 0), greenLeaf.clone());
+                crown.position.y = 0.92;
+                g.add(crown);
+
+                const tomatoMat = new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.22, metalness: 0.1 });
+                for (let i = 0; i < 5; i++) {
+                    const angle = (i / 5) * Math.PI * 2;
+                    const fruit = new THREE.Mesh(new THREE.SphereGeometry(0.14, 10, 10), tomatoMat.clone());
+                    fruit.position.set(Math.cos(angle) * 0.36, 0.68 + (i % 2) * 0.22, Math.sin(angle) * 0.36);
+                    g.add(fruit);
+                }
+            } else if (cropKey === "bunga") {
+                const stalk = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.09, 1.45, 8), greenDark.clone());
+                stalk.position.y = 0.72;
+                g.add(stalk);
+
+                const leafL = new THREE.Mesh(new THREE.SphereGeometry(0.22, 8, 6), greenLeaf.clone());
+                leafL.scale.set(1.5, 0.25, 0.8);
+                leafL.position.set(0.24, 0.65, 0);
+                g.add(leafL);
+
+                const leafR = leafL.clone();
+                leafR.material = greenLeaf.clone();
+                leafR.position.set(-0.24, 0.82, 0);
+                g.add(leafR);
+
+                const head = new THREE.Group();
+                head.position.set(0, 1.45, 0.08);
+                head.rotation.x = 0.35;
+
+                const centerMat = new THREE.MeshStandardMaterial({ color: 0x451a03, roughness: 0.85 });
+                const disk = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.26, 0.1, 14), centerMat);
+                disk.rotation.x = Math.PI / 2;
+                head.add(disk);
+
+                const petalMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.35 });
+                for (let i = 0; i < 10; i++) {
+                    const a = (i / 10) * Math.PI * 2;
+                    const petal = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.28, 0.04), petalMat.clone());
+                    petal.position.set(Math.cos(a) * 0.34, Math.sin(a) * 0.34, 0);
+                    petal.rotation.z = a - Math.PI / 2;
+                    head.add(petal);
+                }
+                g.add(head);
+            } else if (cropKey === "semangka") {
+                const melonMat = new THREE.MeshStandardMaterial({ color: 0x16a34a, roughness: 0.35 });
+                const stripeMat = new THREE.MeshStandardMaterial({ color: 0x052e16, roughness: 0.4 });
+                const melon = new THREE.Mesh(new THREE.SphereGeometry(0.46, 16, 14), melonMat);
+                melon.scale.set(1.18, 0.92, 0.95);
+                melon.position.y = 0.42;
+                g.add(melon);
+
+                for (let i = 0; i < 4; i++) {
+                    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.45, 0.025, 6, 18), stripeMat.clone());
+                    ring.scale.set(1.16, 0.92, 1);
+                    ring.rotation.y = (i / 4) * Math.PI;
+                    ring.position.y = 0.42;
+                    g.add(ring);
+                }
+
+                const vine = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.06, 0.18), greenLeaf.clone());
+                vine.position.set(-0.2, 0.05, 0.45);
+                vine.rotation.y = 0.4;
+                g.add(vine);
+            } else if (cropKey === "labu") {
+                const pumpkinMat = new THREE.MeshStandardMaterial({ color: 0xea580c, roughness: 0.4 });
+                for (let i = 0; i < 5; i++) {
+                    const a = (i / 5) * Math.PI;
+                    const lobe = new THREE.Mesh(new THREE.SphereGeometry(0.46, 14, 12), pumpkinMat.clone());
+                    lobe.scale.set(1.12, 0.85, 0.72);
+                    lobe.rotation.y = a;
+                    lobe.position.y = 0.4;
+                    g.add(lobe);
+                }
+                const stemMat = new THREE.MeshStandardMaterial({ color: 0x365314, roughness: 0.8 });
+                const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.1, 0.28, 8), stemMat);
+                stem.position.set(0.03, 0.84, 0);
+                stem.rotation.z = -0.25;
+                g.add(stem);
+            }
+
+            tagPlotId(g, plotId);
+            return g;
+        }
+
+        function setModelWitheredAppearance(obj, isWithered) {
+            obj.traverse(child => {
+                if (child.isMesh && child.material && child.userData.origColor !== undefined) {
+                    if (isWithered) {
+                        child.material.color.setHex(0x6b5b45);
+                    } else {
+                        child.material.color.setHex(child.userData.origColor);
+                    }
+                }
+            });
+        }
+
+        function createPestBeetleModel(plotId) {
+            const g = new THREE.Group();
+            const shellMat = new THREE.MeshStandardMaterial({ color: 0xef4444, emissive: 0x7f1d1d, roughness: 0.3 });
+            const darkMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.5 });
+
+            const body = new THREE.Mesh(new THREE.SphereGeometry(0.2, 10, 8), shellMat);
+            body.scale.set(1.1, 0.75, 1.3);
+            g.add(body);
+
+            const head = new THREE.Mesh(new THREE.SphereGeometry(0.11, 8, 8), darkMat);
+            head.position.set(0, 0, 0.24);
+            g.add(head);
+
+            tagPlotId(g, plotId);
+            return g;
+        }
+
+        function createLockCrystalModel(plotId) {
+            const g = new THREE.Group();
+            const goldMat = new THREE.MeshStandardMaterial({ color: 0xfbbf24, metalness: 0.55, roughness: 0.25 });
+            const base = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.55, 0.32), goldMat);
+            base.position.y = 0.32;
+            g.add(base);
+
+            const shackle = new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.06, 8, 16, Math.PI), goldMat);
+            shackle.position.y = 0.6;
+            g.add(shackle);
+
+            tagPlotId(g, plotId);
+            return g;
+        }
+
+        function createPriceSprite(cost, affordable) {
+            const canvas = document.createElement("canvas");
+            canvas.width = 256;
+            canvas.height = 96;
+            const ctx = canvas.getContext("2d");
+
+            const tex = new THREE.CanvasTexture(canvas);
+            tex.minFilter = THREE.LinearFilter;
+            const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false });
+            const sprite = new THREE.Sprite(mat);
+            sprite.scale.set(2.1, 0.78, 1);
+            sprite.userData = { canvas, ctx, tex, lastText: "" };
+            updatePriceSprite(sprite, cost, affordable);
+            return sprite;
+        }
+
+        function updatePriceSprite(sprite, cost, affordable) {
+            const key = `${cost}_${affordable}`;
+            if (sprite.userData.lastText === key) return;
+            sprite.userData.lastText = key;
+
+            const { canvas, ctx, tex } = sprite.userData;
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            // Pill background
+            ctx.fillStyle = "rgba(15, 23, 42, 0.88)";
+            ctx.strokeStyle = affordable ? "#4ade80" : "#fbbf24";
+            ctx.lineWidth = 5;
+            ctx.beginPath();
+            ctx.roundRect(10, 12, canvas.width - 20, canvas.height - 24, 34);
+            ctx.fill();
+            ctx.stroke();
+
+            // Text
+            ctx.fillStyle = affordable ? "#4ade80" : "#fbbf24";
+            ctx.font = "bold 32px Inter, sans-serif";
+            ctx.textAlign = "center";
+            ctx.textBaseline = "middle";
+            ctx.fillText(`🔒 ${cost} Koin`, canvas.width / 2, canvas.height / 2 + 2);
+
+            tex.needsUpdate = true;
+        }
+
+        function createPestWheelSprite() {
+            const canvas = document.createElement("canvas");
+            canvas.width = 160;
+            canvas.height = 160;
+            const ctx = canvas.getContext("2d");
+
+            const tex = new THREE.CanvasTexture(canvas);
+            tex.minFilter = THREE.LinearFilter;
+            const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false });
+            const sprite = new THREE.Sprite(mat);
+            sprite.scale.set(1.25, 1.25, 1);
+            sprite.userData = { canvas, ctx, tex, lastStep: -1 };
+            return sprite;
+        }
+
+        function updatePestWheelSprite(sprite, remainingRatio, remainingSec) {
+            const step = Math.round(remainingRatio * 40);
+            if (sprite.userData.lastStep === step) return;
+            sprite.userData.lastStep = step;
+
+            const { canvas, ctx, tex } = sprite.userData;
+            const cx = canvas.width / 2;
+            const cy = canvas.height / 2;
+            const r = 56;
+
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            // Dark circle backdrop
+            ctx.fillStyle = "rgba(15, 23, 42, 0.86)";
+            ctx.beginPath();
+            ctx.arc(cx, cy, r + 10, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Track ring
+            ctx.strokeStyle = "rgba(255, 255, 255, 0.18)";
+            ctx.lineWidth = 12;
+            ctx.beginPath();
+            ctx.arc(cx, cy, r, 0, Math.PI * 2);
+            ctx.stroke();
+
+            // Active countdown arc
+            const arcColor = remainingRatio > 0.5 ? "#fbbf24" : remainingRatio > 0.25 ? "#fb923c" : "#ef4444";
+            ctx.strokeStyle = arcColor;
+            ctx.lineWidth = 12;
+            ctx.lineCap = "round";
+            ctx.beginPath();
+            const startAngle = -Math.PI / 2;
+            const endAngle = startAngle + Math.PI * 2 * Math.max(0, remainingRatio);
+            ctx.arc(cx, cy, r, startAngle, endAngle);
+            ctx.stroke();
+
+            // Countdown text
+            ctx.fillStyle = "#f8fafc";
+            ctx.font = "bold 36px Inter, sans-serif";
+            ctx.textAlign = "center";
+            ctx.textBaseline = "middle";
+            ctx.fillText(`${remainingSec}s`, cx, cy + 2);
+
+            tex.needsUpdate = true;
+        }
+
+        function createNeedWaterSprite() {
+            const canvas = document.createElement("canvas");
+            canvas.width = 160;
+            canvas.height = 72;
+            const ctx = canvas.getContext("2d");
+            ctx.fillStyle = "rgba(15, 23, 42, 0.85)";
+            ctx.strokeStyle = "#38bdf8";
+            ctx.lineWidth = 4;
+            ctx.beginPath();
+            ctx.roundRect(8, 8, 144, 56, 26);
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.fillStyle = "#38bdf8";
+            ctx.font = "bold 24px Inter, sans-serif";
+            ctx.textAlign = "center";
+            ctx.textBaseline = "middle";
+            ctx.fillText("💧 Siram", 80, 37);
+
+            const tex = new THREE.CanvasTexture(canvas);
+            tex.minFilter = THREE.LinearFilter;
+            const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false });
+            const sprite = new THREE.Sprite(mat);
+            sprite.scale.set(1.4, 0.62, 1);
+            return sprite;
+        }
+
+        function buildEnvironmentDetails() {
+            const woodMat = new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.85 });
+            const stoneMat = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.9 });
+
+            for (let i = -4; i <= 4; i++) {
+                const angle = Math.PI + i * 0.22;
+                const r = 8.95;
+                const post = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.16, 1.15, 8), woodMat);
+                post.position.set(Math.sin(angle) * r, 0.42, Math.cos(angle) * r);
+                post.castShadow = true;
+                scene.add(post);
+            }
+
+            const treeSpots = [
+                { x: -7.6, z: -2.5, s: 1.0 },
+                { x: 7.7, z: -2.2, s: 1.15 },
+                { x: -7.4, z: 3.1, s: 0.85 },
+                { x: 7.5, z: 3.3, s: 0.95 }
+            ];
+            const foliageMat = new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.7 });
+
+            treeSpots.forEach(spot => {
+                const tree = new THREE.Group();
+                const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.25, 1.1, 8), woodMat);
+                trunk.position.y = 0.55;
+                trunk.castShadow = true;
+                tree.add(trunk);
+
+                const cone1 = new THREE.Mesh(new THREE.ConeGeometry(0.95, 1.6, 8), foliageMat);
+                cone1.position.y = 1.6;
+                cone1.castShadow = true;
+                tree.add(cone1);
+
+                const cone2 = new THREE.Mesh(new THREE.ConeGeometry(0.7, 1.3, 8), foliageMat);
+                cone2.position.y = 2.4;
+                cone2.castShadow = true;
+                tree.add(cone2);
+
+                tree.position.set(spot.x, -0.1, spot.z);
+                tree.scale.setScalar(spot.s);
+                scene.add(tree);
+            });
+
+            const rockCoords = [[-6.8, 0.8], [6.9, 0.6], [-5.2, -5.8], [5.4, -5.6]];
+            rockCoords.forEach(([rx, rz], idx) => {
+                const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(0.38 + (idx % 2) * 0.15, 0), stoneMat);
+                rock.scale.set(1.3, 0.7, 1.0);
+                rock.position.set(rx, 0.05, rz);
+                rock.castShadow = true;
+                scene.add(rock);
+            });
+
+            cloudGroup = new THREE.Group();
+            const cloudMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.9, transparent: true, opacity: 0.72 });
+            const cloudCoords = [
+                [-9, 9.5, -8],
+                [8, 10.5, -7],
+                [0, 11.2, -12],
+                [-11, 8.8, 4]
+            ];
+            cloudCoords.forEach(([cx, cy, cz]) => {
+                const c = new THREE.Group();
+                const p1 = new THREE.Mesh(new THREE.SphereGeometry(1.1, 10, 8), cloudMat);
+                const p2 = new THREE.Mesh(new THREE.SphereGeometry(0.85, 10, 8), cloudMat);
+                p2.position.set(0.95, -0.15, 0.1);
+                const p3 = new THREE.Mesh(new THREE.SphereGeometry(0.8, 10, 8), cloudMat);
+                p3.position.set(-0.9, -0.2, -0.1);
+                c.add(p1, p2, p3);
+                c.position.set(cx, cy, cz);
+                cloudGroup.add(c);
+            });
+            scene.add(cloudGroup);
+
+            const starCount = 320;
+            const starPos = new Float32Array(starCount * 3);
+            for (let i = 0; i < starCount; i++) {
+                const theta = Math.random() * Math.PI * 2;
+                const phi = Math.random() * Math.PI * 0.45;
+                const dist = 36 + Math.random() * 14;
+                starPos[i * 3] = Math.sin(theta) * Math.cos(phi) * dist;
+                starPos[i * 3 + 1] = Math.sin(phi) * dist + 4;
+                starPos[i * 3 + 2] = Math.cos(theta) * Math.cos(phi) * dist;
+            }
+            const starGeo = new THREE.BufferGeometry();
+            starGeo.setAttribute("position", new THREE.BufferAttribute(starPos, 3));
+            const starMat = new THREE.PointsMaterial({ color: 0xfef08a, size: 0.35, transparent: true, opacity: 0.85 });
+            starField = new THREE.Points(starGeo, starMat);
+            starField.visible = false;
+            scene.add(starField);
+        }
+
+        function initThreeScene() {
+            const wrap = document.getElementById("three-canvas-wrap");
+            scene = new THREE.Scene();
+            scene.fog = new THREE.FogExp2(0x131830, 0.018);
+
+            camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 140);
+            updateCameraPosition();
+
+            renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+            renderer.shadowMap.enabled = true;
+            renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+            wrap.appendChild(renderer.domElement);
+
+            ambLight = new THREE.AmbientLight(0xc4b5fd, 0.78);
+            scene.add(ambLight);
+
+            dirLight = new THREE.DirectionalLight(0xfff3c4, 1.18);
+            dirLight.position.set(10, 18, 10);
+            dirLight.castShadow = true;
+            dirLight.shadow.mapSize.width = 1024;
+            dirLight.shadow.mapSize.height = 1024;
+            scene.add(dirLight);
+
+            const islandGeo = new THREE.CylinderGeometry(9.8, 10.6, 1.1, 32);
+            const islandMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.75, metalness: 0.15 });
+            const islandMesh = new THREE.Mesh(islandGeo, islandMat);
+            islandMesh.position.set(0, -0.85, 0);
+            islandMesh.receiveShadow = true;
+            scene.add(islandMesh);
+
+            const grassRimGeo = new THREE.CylinderGeometry(9.55, 9.75, 0.25, 32);
+            const grassRimMat = new THREE.MeshStandardMaterial({ color: 0x14532d, roughness: 0.85 });
+            const grassRim = new THREE.Mesh(grassRimGeo, grassRimMat);
+            grassRim.position.set(0, -0.25, 0);
+            grassRim.receiveShadow = true;
+            scene.add(grassRim);
+
+            buildEnvironmentDetails();
+
+            const cols = 4;
+            const spacingX = 3.1;
+            const spacingZ = 3.2;
+
+            for (let i = 0; i < INITIAL_PLOTS; i++) {
+                const col = i % cols;
+                const row = Math.floor(i / cols);
+                const x = (col - (cols - 1) / 2) * spacingX;
+                const z = (row - 0.5) * spacingZ;
+
+                const group = new THREE.Group();
+                group.position.set(x, 0, z);
+
+                const soilGeo = new THREE.BoxGeometry(2.45, 0.45, 2.45);
+                const soilMat = new THREE.MeshStandardMaterial({ color: 0x5c3a21, roughness: 0.9 });
+                const soilMesh = new THREE.Mesh(soilGeo, soilMat);
+                soilMesh.position.y = 0.05;
+                soilMesh.castShadow = true;
+                soilMesh.receiveShadow = true;
+                soilMesh.userData.plotId = i;
+                group.add(soilMesh);
+
+                const ringGeo = new THREE.RingGeometry(1.38, 1.52, 4);
+                ringGeo.rotateX(-Math.PI / 2);
+                ringGeo.rotateY(Math.PI / 4);
+                const ringMat = new THREE.MeshBasicMaterial({ color: 0xc084fc, side: THREE.DoubleSide });
+                const ringMesh = new THREE.Mesh(ringGeo, ringMat);
+                ringMesh.position.y = 0.29;
+                ringMesh.visible = false;
+                group.add(ringMesh);
+
+                const cropHolder = new THREE.Group();
+                cropHolder.position.y = 0.28;
+                group.add(cropHolder);
+
+                const sproutGroup = createSproutModel(i);
+                sproutGroup.visible = false;
+                cropHolder.add(sproutGroup);
+
+                const pestGroup = createPestBeetleModel(i);
+                pestGroup.position.set(0.68, 1.15, 0.55);
+                pestGroup.visible = false;
+                group.add(pestGroup);
+
+                const pestWheelSprite = createPestWheelSprite();
+                pestWheelSprite.position.set(0, 1.95, 0);
+                pestWheelSprite.visible = false;
+                group.add(pestWheelSprite);
+
+                const needWaterSprite = createNeedWaterSprite();
+                needWaterSprite.position.set(0, 1.35, 0);
+                needWaterSprite.visible = false;
+                group.add(needWaterSprite);
+
+                const lockGroup = createLockCrystalModel(i);
+                lockGroup.position.y = 0.28;
+                lockGroup.visible = false;
+                group.add(lockGroup);
+
+                const cost = i >= 4 ? PLOT_UNLOCK_BASE_COST * (i - 3) : 0;
+                const priceSprite = createPriceSprite(cost, gameState.coins >= cost);
+                priceSprite.position.set(0, 1.48, 0);
+                priceSprite.visible = false;
+                group.add(priceSprite);
+
+                scene.add(group);
+                plotVisuals.push({
+                    group, soilMesh, cropHolder, sproutGroup,
+                    matureGroup: null, currentModelKey: null,
+                    pestGroup, pestWheelSprite, needWaterSprite,
+                    lockGroup, priceSprite, ringMesh
+                });
+            }
+
+            const rainCount = 450;
+            const rainPositions = new Float32Array(rainCount * 3);
+            for (let i = 0; i < rainCount; i++) {
+                rainPositions[i * 3] = (Math.random() - 0.5) * 24;
+                rainPositions[i * 3 + 1] = Math.random() * 18;
+                rainPositions[i * 3 + 2] = (Math.random() - 0.5) * 24;
+            }
+            const rainGeo = new THREE.BufferGeometry();
+            rainGeo.setAttribute("position", new THREE.BufferAttribute(rainPositions, 3));
+            const rainMat = new THREE.PointsMaterial({ color: 0x7dd3fc, size: 0.14, transparent: true, opacity: 0.72 });
+            rainSystem = new THREE.Points(rainGeo, rainMat);
+            rainSystem.visible = false;
+            scene.add(rainSystem);
+
+            wrap.addEventListener("pointerdown", onPointerDown);
+            window.addEventListener("pointermove", onPointerMove);
+            window.addEventListener("pointerup", onPointerUp);
+            window.addEventListener("wheel", onWheel, { passive: true });
+            window.addEventListener("resize", onResize);
+            document.addEventListener("fullscreenchange", onFullscreenChange);
+
+            animate3D();
+        }
+
+        function getLookAtOffsetX() {
+            if (isGamePaused) return 0;
+            return window.innerWidth > 960 ? 1.1 : 0;
+        }
+
+        function updateCameraPosition() {
+            const lookX = getLookAtOffsetX();
+            camera.position.x = lookX + Math.sin(camAngle) * camRadius;
+            camera.position.z = Math.cos(camAngle) * camRadius;
+            camera.position.y = camHeight;
+            camera.lookAt(lookX, 0.25, 0.2);
+        }
+
+        function rotateCamera(delta) {
+            camAngle += delta;
+            updateCameraPosition();
+        }
+
+        function resetCamera() {
+            camAngle = 0.55;
+            camRadius = 15.6;
+            camHeight = 11.4;
+            updateCameraPosition();
+        }
+
+        function onWheel(e) {
+            if (isGamePaused) return;
+            camRadius = Math.min(24, Math.max(9.5, camRadius + e.deltaY * 0.008));
+            updateCameraPosition();
+        }
+
+        function onPointerDown(e) {
+            if (isGamePaused) return;
+            isDragging = true;
+            dragMoved = false;
+            prevPointer = { x: e.clientX, y: e.clientY };
+        }
+
+        function onPointerMove(e) {
+            if (!isDragging || isGamePaused) return;
+            const dx = e.clientX - prevPointer.x;
+            const dy = e.clientY - prevPointer.y;
+            if (Math.abs(dx) > 4 || Math.abs(dy) > 4) dragMoved = true;
+            if (dragMoved) {
+                camAngle -= dx * 0.008;
+                camHeight = Math.min(18, Math.max(5.5, camHeight + dy * 0.04));
+                updateCameraPosition();
+            }
+            prevPointer = { x: e.clientX, y: e.clientY };
+        }
+
+        function onPointerUp(e) {
+            if (isGamePaused) {
+                isDragging = false;
+                return;
+            }
+            const wasClick = isDragging && !dragMoved;
+            isDragging = false;
+            if (!wasClick) return;
+
+            const rect = renderer.domElement.getBoundingClientRect();
+            pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+            pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+
+            raycaster.setFromCamera(pointer, camera);
+            const targets = [];
+            plotVisuals.forEach(v => targets.push(v.group));
+            const hits = raycaster.intersectObjects(targets, true);
+
+            if (hits.length > 0) {
+                const plotId = hits[0].object.userData.plotId;
+                if (typeof plotId === "number") {
+                    gameState.selectedPlotId = plotId;
+                    handlePlotClick(plotId, e);
+                }
+            }
+        }
+
+        function onResize() {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            updateCameraPosition();
+        }
+
+        function toggleFullscreen() {
+            if (!document.fullscreenElement) {
+                document.documentElement.requestFullscreen?.().catch(() => {});
+            } else {
+                document.exitFullscreen?.().catch(() => {});
+            }
+        }
+
+        function onFullscreenChange() {
+            const icon = document.getElementById("fullscreen-icon");
+            if (!icon) return;
+            icon.className = document.fullscreenElement
+                ? "fa-solid fa-compress"
+                : "fa-solid fa-expand";
+            onResize();
+        }
+
+        function sync3DPlots() {
+            if (!plotVisuals.length) return;
+            const now = Date.now();
+
+            gameState.plots.forEach((plot, idx) => {
+                const vis = plotVisuals[idx];
+                vis.ringMesh.visible = !isGamePaused && gameState.selectedPlotId === idx;
+
+                if (!plot.unlocked) {
+                    const cost = PLOT_UNLOCK_BASE_COST * (idx - 3);
+                    vis.soilMesh.material.color.setHex(0x334155);
+                    vis.sproutGroup.visible = false;
+                    if (vis.matureGroup) vis.matureGroup.visible = false;
+                    vis.pestGroup.visible = false;
+                    vis.pestWheelSprite.visible = false;
+                    vis.needWaterSprite.visible = false;
+                    vis.lockGroup.visible = true;
+                    vis.priceSprite.visible = true;
+                    updatePriceSprite(vis.priceSprite, cost, gameState.coins >= cost);
+                    return;
+                }
+
+                vis.lockGroup.visible = false;
+                vis.priceSprite.visible = false;
+                vis.soilMesh.material.color.setHex(plot.watered ? 0x362011 : 0x6b4423);
+
+                if (plot.cropKey && CROP_TYPES[plot.cropKey]) {
+                    const crop = CROP_TYPES[plot.cropKey];
+                    const progress = Math.min(1, (plot.growthElapsed || 0) / crop.duration);
+
+                    if (vis.currentModelKey !== plot.cropKey) {
+                        if (vis.matureGroup) vis.cropHolder.remove(vis.matureGroup);
+                        vis.matureGroup = createCompositeCropModel(plot.cropKey, idx);
+                        vis.cropHolder.add(vis.matureGroup);
+                        vis.currentModelKey = plot.cropKey;
+                    }
+
+                    if (progress < 0.32) {
+                        vis.sproutGroup.visible = true;
+                        vis.matureGroup.visible = false;
+                        const s = 0.7 + (progress / 0.32) * 0.65;
+                        vis.sproutGroup.scale.set(s, plot.withered ? s * 0.7 : s, s);
+                        vis.sproutGroup.rotation.z = plot.withered ? 0.28 : 0;
+                        setModelWitheredAppearance(vis.sproutGroup, Boolean(plot.withered));
+                    } else {
+                        vis.sproutGroup.visible = false;
+                        vis.matureGroup.visible = true;
+                        const matureRatio = (progress - 0.32) / 0.68;
+                        const s = 0.45 + matureRatio * 0.65;
+                        vis.matureGroup.scale.set(s, plot.withered ? s * 0.72 : s, s);
+                        vis.matureGroup.rotation.z = plot.withered ? 0.25 : 0;
+                        setModelWitheredAppearance(vis.matureGroup, Boolean(plot.withered));
+                    }
+
+                    const isReady = !plot.withered && progress >= 1;
+                    vis.needWaterSprite.visible = !plot.withered && !plot.watered && !isReady && !plot.hasPest;
+                } else {
+                    vis.sproutGroup.visible = false;
+                    if (vis.matureGroup) vis.matureGroup.visible = false;
+                    vis.needWaterSprite.visible = false;
+                }
+
+                const showPest = Boolean(plot.cropKey && !plot.withered && plot.hasPest);
+                vis.pestGroup.visible = showPest;
+                vis.pestWheelSprite.visible = showPest;
+                if (showPest && plot.pestStartedAt) {
+                    const remMs = Math.max(0, PEST_WITHER_LIMIT_MS - (now - plot.pestStartedAt));
+                    updatePestWheelSprite(vis.pestWheelSprite, remMs / PEST_WITHER_LIMIT_MS, Math.ceil(remMs / 1000));
+                }
+            });
+        }
+
+        function animate3D() {
+            requestAnimationFrame(animate3D);
+            const t = performance.now() * 0.002;
+            const now = Date.now();
+
+            if (isGamePaused) {
+                camAngle += 0.0022;
+                updateCameraPosition();
+            }
+
+            plotVisuals.forEach((vis, idx) => {
+                const plot = gameState.plots[idx];
+                if (vis.matureGroup && vis.matureGroup.visible && !(plot && plot.withered)) {
+                    vis.matureGroup.rotation.y = Math.sin(t * 0.7 + idx) * 0.25;
+                }
+                if (vis.pestGroup.visible) {
+                    const orbitA = t * 2.5 + idx;
+                    vis.pestGroup.position.x = Math.cos(orbitA) * 0.65;
+                    vis.pestGroup.position.z = Math.sin(orbitA) * 0.65;
+                    vis.pestGroup.position.y = 1.15 + Math.sin(t * 5) * 0.1;
+                    vis.pestGroup.rotation.y = -orbitA;
+
+                    if (plot && plot.pestStartedAt) {
+                        const remMs = Math.max(0, PEST_WITHER_LIMIT_MS - (now - plot.pestStartedAt));
+                        updatePestWheelSprite(vis.pestWheelSprite, remMs / PEST_WITHER_LIMIT_MS, Math.ceil(remMs / 1000));
+                    }
+                }
+                if (vis.lockGroup.visible) {
+                    vis.lockGroup.rotation.y = t * 0.6;
+                }
+                if (vis.needWaterSprite.visible) {
+                    vis.needWaterSprite.position.y = 1.35 + Math.sin(t * 2.5 + idx) * 0.08;
+                }
+            });
+
+            if (cloudGroup && cloudGroup.visible) {
+                cloudGroup.children.forEach((cloud, i) => {
+                    cloud.position.x += 0.004 * (i % 2 === 0 ? 1 : -1);
+                    if (cloud.position.x > 13) cloud.position.x = -13;
+                    if (cloud.position.x < -13) cloud.position.x = 13;
+                });
+            }
+
+            if (rainSystem && rainSystem.visible) {
+                const pos = rainSystem.geometry.attributes.position.array;
+                for (let i = 1; i < pos.length; i += 3) {
+                    pos[i] -= 0.28;
+                    if (pos[i] < 0) pos[i] = 18;
+                }
+                rainSystem.geometry.attributes.position.needsUpdate = true;
+            }
+
+            renderer.render(scene, camera);
+        }
+
+        /* === AUDIO SYNTH === */
+        const AudioContext = window.AudioContext || window.webkitAudioContext;
+        let audioCtx = null;
+
+        function playSound(type) {
+            if (!gameState.soundEnabled) return;
+            try {
+                if (!audioCtx) audioCtx = new AudioContext();
+                if (audioCtx.state === "suspended") audioCtx.resume();
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                const now = audioCtx.currentTime;
+
+                if (type === "plant") {
+                    osc.frequency.setValueAtTime(300, now);
+                    osc.frequency.exponentialRampToValueAtTime(600, now + 0.15);
+                    gain.gain.setValueAtTime(0.18, now);
+                    gain.gain.linearRampToValueAtTime(0.01, now + 0.15);
+                    osc.start(now); osc.stop(now + 0.15);
+                } else if (type === "harvest") {
+                    osc.frequency.setValueAtTime(520, now);
+                    osc.frequency.exponentialRampToValueAtTime(1040, now + 0.25);
+                    gain.gain.setValueAtTime(0.25, now);
+                    gain.gain.linearRampToValueAtTime(0.01, now + 0.25);
+                    osc.start(now); osc.stop(now + 0.25);
+                } else if (type === "water") {
+                    osc.type = "triangle";
+                    osc.frequency.setValueAtTime(420, now);
+                    osc.frequency.linearRampToValueAtTime(210, now + 0.2);
+                    gain.gain.setValueAtTime(0.18, now);
+                    gain.gain.linearRampToValueAtTime(0.01, now + 0.2);
+                    osc.start(now); osc.stop(now + 0.2);
+                } else if (type === "error") {
+                    osc.type = "sawtooth";
+                    osc.frequency.setValueAtTime(160, now);
+                    osc.frequency.linearRampToValueAtTime(100, now + 0.2);
+                    gain.gain.setValueAtTime(0.18, now);
+                    gain.gain.linearRampToValueAtTime(0.01, now + 0.2);
+                    osc.start(now); osc.stop(now + 0.2);
+                }
+            } catch (e) {}
+        }
+
+        /* === MAIN MENU & INIT === */
+        function initGame() {
+            loadSavedGame();
+            initThreeScene();
+            renderAll();
+            renderWeather();
+            updateMainMenuSummary();
+
+            if (!tickIntervalId) {
+                tickIntervalId = setInterval(gameTick, 1000);
+            }
+        }
+
+        function updateMainMenuSummary() {
+            const unlocked = gameState.plots.filter(p => p.unlocked).length;
+            document.getElementById("menu-coins").innerText = gameState.coins;
+            document.getElementById("menu-day").innerText = gameState.day;
+            document.getElementById("menu-plots").innerText = `${unlocked}/${INITIAL_PLOTS}`;
+
+            const hasProgress = gameState.day > 1 || gameState.coins !== 100 || unlocked > 4 || gameState.plots.some(p => p.cropKey);
+            document.getElementById("btn-play-label").innerText = hasProgress ? "Lanjutkan Permainan" : "Mulai Bermain";
+        }
+
+        function startGameFromMenu() {
+            isGamePaused = false;
+            document.getElementById("main-menu-overlay").classList.remove("active");
+            document.getElementById("hud-wrapper").classList.remove("hidden-in-menu");
+            resetCamera();
+            renderAll();
+        }
+
+        function openMainMenu() {
+            isGamePaused = true;
+            updateMainMenuSummary();
+            document.getElementById("main-menu-overlay").classList.add("active");
+            document.getElementById("hud-wrapper").classList.add("hidden-in-menu");
+            sync3DPlots();
+        }
+
+        function resetStateToDefault() {
+            gameState.coins = 100;
+            gameState.selectedSeed = "selada";
+            gameState.selectedTool = "plant";
+            gameState.selectedPlotId = 0;
+            gameState.day = 1;
+            gameState.weatherIndex = 0;
+            gameState.weatherTimeLeft = WEATHER_PHASE_DURATION;
+            gameState.victoryShown = false;
+            gameState.plots = [];
+            for (let i = 0; i < INITIAL_PLOTS; i++) {
+                gameState.plots.push({
+                    id: i, unlocked: i < 4, cropKey: null,
+                    growthElapsed: 0, watered: false,
+                    hasPest: false, pestStartedAt: null, withered: false
+                });
+            }
+            gameState.quests = QUEST_TEMPLATES.map(q => ({ ...q, progress: 0, claimed: false }));
+        }
+
+        function loadSavedGame() {
+            let saved = null;
+            try {
+                saved = localStorage.getItem("sproutcraft_3d_save_v2");
+            } catch (e) {}
+
+            if (saved) {
+                try {
+                    Object.assign(gameState, JSON.parse(saved));
+                } catch (e) {
+                    resetStateToDefault();
+                }
+            } else {
+                resetStateToDefault();
+            }
+
+            if (!gameState.plots?.length || !gameState.quests?.length) resetStateToDefault();
+
+            if (typeof gameState.weatherTimeLeft !== "number" || gameState.weatherTimeLeft <= 0) {
+                gameState.weatherTimeLeft = WEATHER_PHASE_DURATION;
+            }
+            gameState.plots.forEach(p => {
+                if (typeof p.growthElapsed !== "number") p.growthElapsed = 0;
+                if (typeof p.withered !== "boolean") p.withered = false;
+            });
+
+            saveGame();
+        }
+
+        function saveGame() {
+            try {
+                localStorage.setItem("sproutcraft_3d_save_v2", JSON.stringify(gameState));
+            } catch (e) {}
+        }
+
+        /* === GAME ACTIONS === */
+        function selectTool(tool) {
+            gameState.selectedTool = tool;
+            document.querySelectorAll(".btn-tool").forEach(b => b.classList.remove("active"));
+            document.getElementById(`tool-${tool}`).classList.add("active");
+            renderInspector();
+        }
+
+        function selectSeed(cropKey) {
+            gameState.selectedSeed = cropKey;
+            selectTool("plant");
+            renderShop();
+            renderInspector();
+        }
+
+        function clearWitheredPlot(plot, px, py) {
+            plot.cropKey = null;
+            plot.growthElapsed = 0;
+            plot.watered = false;
+            plot.hasPest = false;
+            plot.pestStartedAt = null;
+            plot.withered = false;
+            playSound("water");
+            createFloatingText("🧹 Dibersihkan", px, py, "var(--text-muted)");
+            showToast(`Lahan #${plot.id + 1} dibersihkan dari tanaman layu.`);
+            saveGame();
+            renderAll();
+        }
+
+        function handlePlotClick(plotId, e) {
+            const plot = gameState.plots.find(p => p.id === plotId);
+            if (!plot) return;
+
+            const px = e?.clientX ?? window.innerWidth / 2;
+            const py = e?.clientY ?? window.innerHeight / 2;
+
+            if (!plot.unlocked) {
+                const cost = PLOT_UNLOCK_BASE_COST * (plotId - 3);
+                if (gameState.coins >= cost) {
+                    gameState.coins -= cost;
+                    plot.unlocked = true;
+                    playSound("harvest");
+                    createFloatingText(`-${cost} 🪙`, px, py, "var(--accent-amber)");
+                    showToast(`Lahan 3D #${plotId + 1} terbuka!`);
+                    updateQuestProgress("unlock", 1);
+                    saveGame(); renderAll();
+                } else {
+                    playSound("error");
+                    showToast(`Butuh ${cost} Koin untuk membuka lahan ini!`);
+                }
+                return;
+            }
+
+            if (plot.withered) {
+                if (gameState.selectedTool === "harvest") {
+                    clearWitheredPlot(plot, px, py);
+                } else {
+                    playSound("error");
+                    showToast("🥀 Tanaman sudah layu dan tidak bisa dipanen! Gunakan alat Panen atau klik Bersihkan.");
+                }
+                return;
+            }
+
+            const tool = gameState.selectedTool;
+            if (tool === "plant") {
+                if (plot.cropKey) { showToast("Petak sudah ditanami!"); return; }
+                const seed = CROP_TYPES[gameState.selectedSeed];
+                if (gameState.coins < seed.cost) { playSound("error"); showToast("Koin tidak cukup!"); return; }
+                gameState.coins -= seed.cost;
+                plot.cropKey = gameState.selectedSeed;
+                plot.growthElapsed = 0;
+                plot.watered = gameState.weatherIndex === 1;
+                plot.hasPest = false;
+                plot.pestStartedAt = null;
+                plot.withered = false;
+                playSound("plant");
+                createFloatingText(`-${seed.cost} 🪙`, px, py, "var(--accent-amber)");
+                if (!plot.watered) {
+                    showToast("💧 Siram tanaman agar mulai tumbuh!");
+                }
+                saveGame(); renderAll();
+            } else if (tool === "water") {
+                if (!plot.cropKey) { showToast("Tidak ada tanaman di petak ini."); return; }
+                if (plot.watered) { showToast("Tanaman sudah tersiram."); return; }
+                plot.watered = true;
+                playSound("water");
+                createFloatingText("💧 Disiram!", px, py, "var(--accent-blue)");
+                updateQuestProgress("water", 1);
+                saveGame(); renderAll();
+            } else if (tool === "bug") {
+                if (!plot.hasPest) { showToast("Tidak ada hama di petak ini."); return; }
+                plot.hasPest = false;
+                plot.pestStartedAt = null;
+                playSound("water");
+                createFloatingText("✨ Hama Basmi!", px, py, "var(--accent-pink)");
+                updateQuestProgress("bug", 1);
+                saveGame(); renderAll();
+            } else if (tool === "harvest") {
+                if (!plot.cropKey) return;
+                const crop = CROP_TYPES[plot.cropKey];
+                if ((plot.growthElapsed || 0) >= crop.duration) {
+                    const reward = plot.watered ? Math.round(crop.reward * 1.2) : crop.reward;
+                    const harvestedCrop = plot.cropKey;
+                    gameState.coins += reward;
+                    plot.cropKey = null; plot.growthElapsed = 0; plot.watered = false;
+                    plot.hasPest = false; plot.pestStartedAt = null; plot.withered = false;
+                    playSound("harvest");
+                    createFloatingText(`+${reward} 🪙`, px, py, "var(--accent-amber)");
+                    updateQuestProgress("harvest", 1);
+                    if (harvestedCrop === "semangka") updateQuestProgress("harvest_semangka", 1);
+                    if (harvestedCrop === "labu") updateQuestProgress("harvest_labu", 1);
+                    saveGame(); renderAll();
+                } else {
+                    playSound("error");
+                    showToast(plot.watered ? "Tanaman belum siap dipanen!" : "Tanaman belum disiram & belum tumbuh!");
+                }
+            }
+        }
+
+        function gameTick() {
+            if (isGamePaused) return;
+            const now = Date.now();
+
+            // Countdown timer Siang & Malam
+            gameState.weatherTimeLeft--;
+            if (gameState.weatherTimeLeft <= 0) {
+                cycleWeather();
+            }
+
+            const weatherMult = WEATHER_TYPES[gameState.weatherIndex].growthMultiplier;
+
+            gameState.plots.forEach((plot, idx) => {
+                if (!plot.unlocked || !plot.cropKey) return;
+                const crop = CROP_TYPES[plot.cropKey];
+                if (!crop) return;
+
+                // Cek hama kadaluarsa -> tanaman layu
+                if (!plot.withered && plot.hasPest && plot.pestStartedAt && now - plot.pestStartedAt >= PEST_WITHER_LIMIT_MS) {
+                    plot.withered = true;
+                    plot.hasPest = false;
+                    plot.pestStartedAt = null;
+                    playSound("error");
+                    showToast(`🥀 Tanaman di Lahan #${idx + 1} layu karena hama dan tidak bisa dipanen!`);
+                    return;
+                }
+
+                // Tanaman hanya tumbuh jika sudah disiram dan belum layu
+                if (!plot.withered && plot.watered && (plot.growthElapsed || 0) < crop.duration) {
+                    const speed = weatherMult * 1.25 * (plot.hasPest ? 0.5 : 1);
+                    plot.growthElapsed = Math.min(crop.duration, (plot.growthElapsed || 0) + speed);
+                }
+            });
+
+            if (Math.random() < 0.04) {
+                const candidates = gameState.plots.filter(p => p.unlocked && p.cropKey && !p.withered && !p.hasPest);
+                if (candidates.length > 0) {
+                    const target = candidates[Math.floor(Math.random() * candidates.length)];
+                    target.hasPest = true;
+                    target.pestStartedAt = now;
+                    showToast(`🐛 Kumbang hama menyerang Lahan #${target.id + 1}! Basmi dalam 20 detik!`);
+                }
+            }
+
+            renderWeatherTimerOnly();
+            renderAll();
+            saveGame();
+        }
+
+        function cycleWeather() {
+            gameState.weatherIndex = (gameState.weatherIndex + 1) % WEATHER_TYPES.length;
+            gameState.weatherTimeLeft = WEATHER_PHASE_DURATION;
+            if (gameState.weatherIndex === 0) gameState.day++;
+            if (WEATHER_TYPES[gameState.weatherIndex].id === "rainy") {
+                gameState.plots.forEach(p => { if (p.cropKey && !p.withered) p.watered = true; });
+                showToast("🌧️ Hujan turun! Semua tanaman 3D tersiram.");
+            } else {
+                showToast(`Waktu berganti: ${WEATHER_TYPES[gameState.weatherIndex].name}`);
+            }
+            renderWeather();
+            saveGame();
+        }
+
+        function renderWeatherTimerOnly() {
+            const sec = Math.max(0, gameState.weatherTimeLeft);
+            const mm = String(Math.floor(sec / 60)).padStart(2, "0");
+            const ss = String(sec % 60).padStart(2, "0");
+            const el = document.getElementById("weather-timer");
+            if (el) el.innerText = `${mm}:${ss}`;
+        }
+
+        function renderWeather() {
+            const w = WEATHER_TYPES[gameState.weatherIndex];
+            document.getElementById("weather-icon").className = `fa-solid ${w.icon}`;
+            document.getElementById("weather-icon").style.color = w.color;
+            document.getElementById("weather-display").innerText = w.name;
+            document.getElementById("day-display").innerText = `Hari ${gameState.day}`;
+            renderWeatherTimerOnly();
+
+            if (dirLight && ambLight && scene && rainSystem && starField && cloudGroup) {
+                dirLight.color.setHex(w.lightColor);
+                dirLight.intensity = w.id === "night" ? 0.55 : 1.18;
+                scene.fog.color.setHex(w.bgFog);
+                rainSystem.visible = w.id === "rainy";
+                starField.visible = w.id === "night";
+                cloudGroup.visible = w.id !== "night";
+            }
+        }
+
+        /* === UI RENDER === */
+        function renderAll() {
+            document.getElementById("coin-display").innerText = gameState.coins;
+            renderShop();
+            renderQuests();
+            renderInspector();
+            updateGoalAndRank();
+            sync3DPlots();
+        }
+
+        function renderInspector() {
+            const plot = gameState.plots[gameState.selectedPlotId] || gameState.plots[0];
+            const titleEl = document.getElementById("inspector-title");
+            const descEl = document.getElementById("inspector-desc");
+            const actEl = document.getElementById("inspector-actions");
+            const wheelBox = document.getElementById("inspector-pest-wheel");
+            const wheelArc = document.getElementById("inspector-pest-arc");
+            const wheelSec = document.getElementById("inspector-pest-sec");
+
+            wheelBox.style.display = "none";
+
+            if (!plot.unlocked) {
+                const cost = PLOT_UNLOCK_BASE_COST * (plot.id - 3);
+                titleEl.innerText = `Lahan #${plot.id + 1} (Terkunci)`;
+                descEl.innerText = `Buka petak 3D ini seharga ${cost} Koin.`;
+                actEl.innerHTML = `<button class="btn-mini" onclick="handlePlotClick(${plot.id})">Buka Lahan (${cost} 🪙)</button>`;
+                return;
+            }
+
+            if (!plot.cropKey) {
+                const seed = CROP_TYPES[gameState.selectedSeed];
+                titleEl.innerText = `Lahan #${plot.id + 1} (Kosong)`;
+                descEl.innerText = `Benih terpilih: ${seed.icon} ${seed.name} (${seed.cost} 🪙 • ${seed.duration}s).`;
+                actEl.innerHTML = `<button class="btn-mini" onclick="selectTool('plant'); handlePlotClick(${plot.id})">Tanam ${seed.name}</button>`;
+                return;
+            }
+
+            const crop = CROP_TYPES[plot.cropKey];
+
+            if (plot.withered) {
+                titleEl.innerText = `Lahan #${plot.id + 1}: 🥀 ${crop.name} (Layu)`;
+                descEl.innerText = "Tanaman mati dimakan hama dan tidak bisa dipanen. Bersihkan lahan untuk menanam lagi.";
+                actEl.innerHTML = `<button class="btn-mini" onclick="clearWitheredPlot(gameState.plots[${plot.id}])">🧹 Bersihkan Lahan</button>`;
+                return;
+            }
+
+            const now = Date.now();
+            const speed = WEATHER_TYPES[gameState.weatherIndex].growthMultiplier * 1.25 * (plot.hasPest ? 0.5 : 1);
+            const isReady = (plot.growthElapsed || 0) >= crop.duration;
+            const remaining = Math.max(0, Math.ceil((crop.duration - (plot.growthElapsed || 0)) / speed));
+
+            titleEl.innerText = `Lahan #${plot.id + 1}: ${crop.icon} ${crop.name}`;
+
+            if (plot.hasPest && plot.pestStartedAt) {
+                const remMs = Math.max(0, PEST_WITHER_LIMIT_MS - (now - plot.pestStartedAt));
+                const ratio = remMs / PEST_WITHER_LIMIT_MS;
+                const circumference = 113.1;
+                wheelBox.style.display = "flex";
+                wheelArc.style.strokeDashoffset = (circumference * (1 - ratio)).toFixed(1);
+                wheelArc.style.stroke = ratio > 0.5 ? "var(--accent-amber)" : "var(--accent-red)";
+                wheelSec.innerText = `${Math.ceil(remMs / 1000)}s`;
+            }
+
+            if (isReady) {
+                descEl.innerText = `Siap panen! Hadiah jual: +${plot.watered ? Math.round(crop.reward * 1.2) : crop.reward} Koin.`;
+            } else if (!plot.watered) {
+                descEl.innerText = `⏸️ Belum disiram (pertumbuhan berhenti!) • ${plot.hasPest ? "ADA HAMA!" : "Siram untuk mulai tumbuh"}`;
+            } else {
+                descEl.innerText = `Sisa waktu: ${remaining}s • Sudah disiram • ${plot.hasPest ? "ADA HAMA!" : "Aman"}`;
+            }
+
+            let btns = "";
+            if (!plot.watered && !isReady) {
+                btns += `<button class="btn-mini" onclick="selectTool('water'); handlePlotClick(${plot.id})">💧 Siram</button>`;
+            }
+            if (plot.hasPest) {
+                btns += `<button class="btn-mini" onclick="selectTool('bug'); handlePlotClick(${plot.id})">🐛 Basmi Hama</button>`;
+            }
+            if (isReady) {
+                btns += `<button class="btn-mini" onclick="selectTool('harvest'); handlePlotClick(${plot.id})">🧺 Panen</button>`;
+            }
+            actEl.innerHTML = btns;
+        }
+
+        function updateQuestProgress(type, amount = 1) {
+            gameState.quests.forEach(q => {
+                if (!q.claimed && q.type === type && q.progress < q.target) {
+                    q.progress = Math.min(q.target, q.progress + amount);
+                    if (q.progress === q.target) showToast(`🎯 Tantangan selesai: "${q.title}"!`);
+                }
+            });
+        }
+
+        function claimQuest(id) {
+            const q = gameState.quests.find(item => item.id === id);
+            if (!q || q.claimed || q.progress < q.target) return;
+            q.claimed = true;
+            gameState.coins += q.reward;
+            playSound("harvest");
+            showToast(`🎉 Klaim hadiah misi: +${q.reward} 🪙`);
+            saveGame(); renderAll();
+        }
+
+        function updateGoalAndRank() {
+            const unlocked = gameState.plots.filter(p => p.unlocked).length;
+            const percent = Math.round(((Math.min(1, gameState.coins / GOAL_TARGET_COINS) * 0.7) + ((unlocked / INITIAL_PLOTS) * 0.3)) * 100);
+            document.getElementById("goal-progress-bar").style.width = `${percent}%`;
+            document.getElementById("goal-status-text").innerText = `Progres: ${percent}% (${gameState.coins}/${GOAL_TARGET_COINS} 🪙 • ${unlocked}/${INITIAL_PLOTS} Lahan)`;
+            document.getElementById("rank-display").innerText = percent >= 100 ? "Master Petani 🏆" : percent >= 60 ? "Petani Ahli" : percent >= 30 ? "Petani Terampil" : "Petani Pemula";
+
+            if (gameState.coins >= GOAL_TARGET_COINS && unlocked === INITIAL_PLOTS && !gameState.victoryShown) {
+                gameState.victoryShown = true;
+                saveGame();
+                playSound("harvest");
+                document.getElementById("victory-modal").classList.add("active");
+            }
+        }
+
+        function renderQuests() {
+            const box = document.getElementById("quest-list");
+            box.innerHTML = "";
+            const active = gameState.quests.filter(q => !q.claimed).slice(0, 3);
+            if (!active.length) {
+                box.innerHTML = `<p style="font-size:0.76rem;color:var(--accent-green);text-align:center;">Semua misi selesai! 🎉</p>`;
+                return;
+            }
+            active.forEach(q => {
+                const pct = Math.min(100, (q.progress / q.target) * 100);
+                const done = q.progress >= q.target;
+                const el = document.createElement("div");
+                el.className = "quest-item";
+                el.innerHTML = `
+                    <div class="quest-header">
+                        <span>${q.title} (${q.progress}/${q.target})</span>
+                        <span class="quest-reward">+${q.reward} 🪙</span>
+                    </div>
+                    <div class="quest-bar"><div class="quest-bar-fill" style="width:${pct}%"></div></div>
+                    ${done ? `<button class="btn-claim" onclick="claimQuest('${q.id}')">Klaim Hadiah</button>` : ""}
+                `;
+                box.appendChild(el);
+            });
+        }
+
+        function renderShop() {
+            const box = document.getElementById("seed-shop-list");
+            box.innerHTML = "";
+            Object.keys(CROP_TYPES).forEach(key => {
+                const c = CROP_TYPES[key];
+                const el = document.createElement("div");
+                el.className = `seed-item ${gameState.selectedSeed === key ? "selected" : ""}`;
+                el.onclick = () => selectSeed(key);
+                el.innerHTML = `
+                    <div class="seed-details">
+                        <span class="seed-icon">${c.icon}</span>
+                        <div class="seed-meta">
+                            <h4>${c.name} <span class="tier-badge ${c.tierClass}">${c.tier}</span></h4>
+                            <p>⏳ ${c.duration}s • Jual +${c.reward} 🪙</p>
+                        </div>
+                    </div>
+                    <div class="seed-price">${c.cost} 🪙</div>
+                `;
+                box.appendChild(el);
+            });
+        }
+
+        function createFloatingText(text, x, y, color) {
+            const el = document.createElement("div");
+            el.className = "particle";
+            el.innerText = text;
+            el.style.left = `${x}px`;
+            el.style.top = `${y}px`;
+            el.style.color = color || "var(--accent-amber)";
+            document.body.appendChild(el);
+            setTimeout(() => el.remove(), 1100);
+        }
+
+        function showToast(msg) {
+            const wrap = document.getElementById("toast-container");
+            const el = document.createElement("div");
+            el.className = "toast";
+            el.innerHTML = `<i class="fa-solid fa-circle-info" style="color:var(--accent-purple);"></i> ${msg}`;
+            wrap.appendChild(el);
+            setTimeout(() => el.remove(), 3000);
+        }
+
+        function toggleSound() {
+            gameState.soundEnabled = !gameState.soundEnabled;
+            const iconClass = gameState.soundEnabled ? "fa-solid fa-volume-high" : "fa-solid fa-volume-xmark";
+            document.getElementById("sound-icon").className = iconClass;
+            document.getElementById("menu-sound-icon").className = iconClass;
+            document.getElementById("menu-sound-label").innerText = gameState.soundEnabled ? "Efek Suara: Aktif" : "Efek Suara: Mati";
+            showToast(gameState.soundEnabled ? "Suara Aktif" : "Suara Mati");
+        }
+
+        function openRulesModal() { document.getElementById("rules-modal").classList.add("active"); }
+        function closeRulesModal() { document.getElementById("rules-modal").classList.remove("active"); }
+        function closeVictoryModal() { document.getElementById("victory-modal").classList.remove("active"); }
+        function openResetModal() { document.getElementById("reset-modal").classList.add("active"); }
+        function closeResetModal() { document.getElementById("reset-modal").classList.remove("active"); }
+
+        function confirmResetGame() {
+            try {
+                localStorage.removeItem("sproutcraft_3d_save_v2");
+            } catch (e) {}
+            closeResetModal();
+            closeVictoryModal();
+            resetStateToDefault();
+            saveGame();
+            renderAll();
+            renderWeather();
+            updateMainMenuSummary();
+            showToast("Game 3D di-reset!");
+        }
+
+        window.onload = initGame;
+    </script>
+</body>
+</html>
