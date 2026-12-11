@@ -162,6 +162,41 @@
             margin-top: 4px;
         }
 
+        .music-controls {
+            display: flex;
+            flex-direction: column;
+            gap: 9px;
+            padding: 12px 14px;
+            text-align: left;
+            border: 1px solid rgba(74, 222, 128, 0.22);
+            border-radius: var(--radius-md);
+            background: rgba(74, 222, 128, 0.055);
+        }
+        .music-toggle {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            width: 100%;
+            padding: 0;
+            border: 0;
+            background: transparent;
+            color: var(--text-main);
+            font: inherit;
+            font-size: 0.84rem;
+            font-weight: 700;
+            cursor: pointer;
+        }
+        .music-toggle span { display: flex; align-items: center; gap: 8px; }
+        .music-volume-row {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            color: var(--text-muted);
+            font-size: 0.75rem;
+        }
+        .music-volume-row input { flex: 1; min-width: 0; accent-color: var(--accent-green); cursor: pointer; }
+
         .btn-menu {
             width: 100%;
             padding: 12px 18px;
@@ -803,6 +838,19 @@
                 <span><i class="fa-solid fa-coins" style="color:var(--accent-amber);"></i> <b id="menu-coins">100</b> Koin</span>
                 <span><i class="fa-solid fa-calendar-day" style="color:var(--accent-purple);"></i> Hari <b id="menu-day">1</b></span>
                 <span><i class="fa-solid fa-border-all" style="color:var(--accent-green);"></i> <b id="menu-plots">4/8</b> Lahan</span>
+            </div>
+
+            <div class="music-controls">
+                <button class="music-toggle" id="music-toggle" type="button" onclick="toggleMusic()">
+                    <span><i id="music-icon" class="fa-solid fa-music" style="color: var(--accent-green);"></i> Musik Latar</span>
+                    <span id="music-status">Aktif</span>
+                </button>
+                <label class="music-volume-row" for="music-volume">
+                    <i class="fa-solid fa-volume-low"></i>
+                    <span>Volume</span>
+                    <input id="music-volume" type="range" min="0" max="100" value="28" oninput="setMusicVolume(this.value)">
+                    <span id="music-volume-value">28%</span>
+                </label>
             </div>
 
             <div class="menu-buttons">
@@ -1942,11 +1990,129 @@
         const AudioContext = window.AudioContext || window.webkitAudioContext;
         let audioCtx = null;
 
+        // Musik latar orisinal: melodi lembut bernuansa kebun, dibuat langsung dengan Web Audio.
+        let musicEnabled = true;
+        let musicVolume = 0.28;
+        let musicTimer = null;
+        let musicStep = 0;
+        let musicNextTime = 0;
+        let musicBus = null;
+        const MUSIC_STEP_SECONDS = 0.34;
+        const MUSIC_NOTES = [
+            [392, 494, 587, 494, 440, 587, 659, 587, 392, 494, 587, 659, 523, 659, 784, 659],
+            [349, 440, 523, 440, 392, 523, 587, 523, 349, 440, 523, 587, 494, 587, 698, 587],
+            [330, 415, 494, 415, 392, 494, 587, 494, 330, 415, 494, 587, 440, 523, 659, 523],
+            [294, 392, 494, 392, 330, 440, 523, 440, 294, 392, 494, 587, 392, 494, 587, 494]
+        ];
+        const MUSIC_BASS = [196, 174.61, 164.81, 146.83];
+
+        function ensureAudioContext() {
+            if (!audioCtx) audioCtx = new AudioContext();
+            if (audioCtx.state === "suspended") audioCtx.resume();
+            if (!musicBus && audioCtx) {
+                musicBus = audioCtx.createGain();
+                musicBus.gain.value = musicEnabled ? musicVolume : 0;
+                musicBus.connect(audioCtx.destination);
+            }
+            return audioCtx;
+        }
+
+        function playMusicNote(frequency, when, duration, volume, wave = "sine") {
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = wave;
+            osc.frequency.setValueAtTime(frequency, when);
+            gain.gain.setValueAtTime(0.0001, when);
+            gain.gain.exponentialRampToValueAtTime(volume, when + 0.035);
+            gain.gain.exponentialRampToValueAtTime(0.0001, when + duration);
+            osc.connect(gain);
+            gain.connect(musicBus);
+            osc.start(when);
+            osc.stop(when + duration + 0.03);
+        }
+
+        function scheduleMusic() {
+            if (!audioCtx || !musicEnabled || isGamePaused) return;
+            const lookAhead = audioCtx.currentTime + 0.12;
+            while (musicNextTime < lookAhead) {
+                const bar = Math.floor(musicStep / 16) % MUSIC_NOTES.length;
+                const step = musicStep % 16;
+                const note = MUSIC_NOTES[bar][step];
+                playMusicNote(note, musicNextTime, 0.28, 0.025, "triangle");
+                if (step % 4 === 0) {
+                    playMusicNote(MUSIC_BASS[bar], musicNextTime, 1.18, 0.045, "sine");
+                    playMusicNote(MUSIC_BASS[bar] * 2, musicNextTime, 0.85, 0.012, "sine");
+                }
+                if (step % 2 === 0) {
+                    const harmony = MUSIC_NOTES[bar][(step + 4) % 16] * 2;
+                    playMusicNote(harmony, musicNextTime + 0.015, 0.42, 0.008, "sine");
+                }
+                musicStep++;
+                musicNextTime += MUSIC_STEP_SECONDS;
+            }
+        }
+
+        function startBackgroundMusic() {
+            if (!musicEnabled || isGamePaused) return;
+            try {
+                ensureAudioContext();
+                if (musicTimer) return;
+                musicBus.gain.cancelScheduledValues(audioCtx.currentTime);
+                musicBus.gain.setTargetAtTime(musicVolume, audioCtx.currentTime, 0.25);
+                musicNextTime = audioCtx.currentTime + 0.06;
+                scheduleMusic();
+                musicTimer = setInterval(scheduleMusic, 90);
+                updateMusicControls();
+            } catch (e) { /* Browser audio may be unavailable; gameplay remains unaffected. */ }
+        }
+
+        function pauseBackgroundMusic() {
+            if (musicTimer) clearInterval(musicTimer);
+            musicTimer = null;
+            if (audioCtx && musicBus) {
+                musicBus.gain.cancelScheduledValues(audioCtx.currentTime);
+                musicBus.gain.setTargetAtTime(0, audioCtx.currentTime, 0.12);
+            }
+            updateMusicControls();
+        }
+
+        function toggleMusic() {
+            musicEnabled = !musicEnabled;
+            if (!musicEnabled) pauseBackgroundMusic();
+            else if (!isGamePaused) startBackgroundMusic();
+            updateMusicControls();
+            showToast(musicEnabled ? "Musik latar aktif" : "Musik latar mati");
+        }
+
+        function setMusicVolume(value) {
+            musicVolume = Math.max(0, Math.min(1, Number(value) / 100));
+            const valueEl = document.getElementById("music-volume-value");
+            if (valueEl) valueEl.innerText = `${Math.round(musicVolume * 100)}%`;
+            if (audioCtx && musicBus && musicEnabled && !isGamePaused) {
+                musicBus.gain.setTargetAtTime(musicVolume, audioCtx.currentTime, 0.08);
+            }
+        }
+
+        function updateMusicControls() {
+            const icon = document.getElementById("music-icon");
+            const status = document.getElementById("music-status");
+            if (icon) icon.className = musicEnabled ? "fa-solid fa-music" : "fa-solid fa-volume-xmark";
+            if (status) status.innerText = musicEnabled ? (isGamePaused ? "Aktif • Jeda di menu" : "Aktif") : "Mati";
+        }
+
+        document.addEventListener("visibilitychange", () => {
+            if (document.hidden) {
+                if (audioCtx && audioCtx.state === "running") audioCtx.suspend();
+            } else if (!isGamePaused && musicEnabled) {
+                ensureAudioContext();
+                startBackgroundMusic();
+            }
+        });
+
         function playSound(type) {
             if (!gameState.soundEnabled) return;
             try {
-                if (!audioCtx) audioCtx = new AudioContext();
-                if (audioCtx.state === "suspended") audioCtx.resume();
+                ensureAudioContext();
                 const osc = audioCtx.createOscillator();
                 const gain = audioCtx.createGain();
                 osc.connect(gain);
@@ -1990,6 +2156,7 @@
             renderAll();
             renderWeather();
             updateMainMenuSummary();
+            updateMusicControls();
 
             if (!tickIntervalId) {
                 tickIntervalId = setInterval(gameTick, 1000);
@@ -2008,6 +2175,7 @@
 
         function startGameFromMenu() {
             isGamePaused = false;
+            startBackgroundMusic();
             document.getElementById("main-menu-overlay").classList.remove("active");
             document.getElementById("hud-wrapper").classList.remove("hidden-in-menu");
             resetCamera();
@@ -2016,6 +2184,7 @@
 
         function openMainMenu() {
             isGamePaused = true;
+            pauseBackgroundMusic();
             updateMainMenuSummary();
             document.getElementById("main-menu-overlay").classList.add("active");
             document.getElementById("hud-wrapper").classList.add("hidden-in-menu");
